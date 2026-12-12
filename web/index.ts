@@ -41,11 +41,11 @@ const LINES: [string, string, string][] = [
 ];
 
 export const computerFace = (): string =>
-  module({ model: 'CM444', does: 'COMPUTER', cls: 'cm444', attrs: { 'data-rack-units': 2 },
+  module({ model: 'CM444', does: 'COMPUTER', cls: 'cm444', attrs: { 'data-rack-units': 2, style: '--rack-units:2' },
     body: `<div class="cm444-alarm"></div>
       <canvas class="cm444-graph" width="300" height="110" title="Five minutes: the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core), the Tap's memory (red, its own scale)"></canvas>
       <div class="cm444-cores" title="Each core, how busy now"></div>
-      <div class="wbs-lines cm444-lines">${LINES.map(([id, l, t]) => `<div class="wbs-line" title="${t}"><b>${l}</b><span data-cm="${id}">--</span></div>`).join('')}</div>
+      <div class="cm444-lines">${LINES.map(([id, l, t]) => `<div title="${t}"><b>${l}</b><span data-cm="${id}">--</span></div>`).join('')}</div>
       <div class="cm444-head">SPREAD</div>
       <div class="cm444-spread"></div>` });
 
