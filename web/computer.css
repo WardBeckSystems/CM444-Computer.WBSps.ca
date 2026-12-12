@@ -1,0 +1,18 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/* CM444 COMPUTER (Computer.WBSps.ca/web/index.ts): the screen, the cores, the lines and the spread. */
+.cm444 { gap: 5px; }
+.cm444-alarm:empty { display: none; }
+.cm444-graph { width: 100%; height: 110px; background: #050607; border-radius: 3px; display: block; }
+.cm444-cores { display: flex; gap: 2px; height: 34px; align-items: stretch; background: #050607; padding: 3px; border-radius: 3px; }
+.cm444-cores i { flex: 1; position: relative; background: rgba(74, 222, 128, 0.08); }
+.cm444-cores b { position: absolute; left: 0; right: 0; bottom: 0; background: #4ade80; transition: height 0.4s; }
+.cm444-cores b.hot { background: #ff3b2f; }
+.cm444-head { font: 700 0.55rem/1 var(--wbs-font, monospace); letter-spacing: 0.08em; opacity: 0.8; margin-top: 2px; }
+.cm444-spread { display: flex; flex-direction: column; gap: 2px; font: 600 0.55rem/1.1 var(--wbs-mono, monospace); }
+.cm444-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 2.4em; gap: 4px; align-items: center; }
+.cm444-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm444-row i { height: 7px; background: rgba(255, 255, 255, 0.08); border-radius: 1px; }
+.cm444-row b { display: block; height: 100%; background: #facc15; border-radius: 1px; }
+.cm444-row em { font-style: normal; text-align: right; }
+.cm444-row.hot b { background: #ff3b2f; }
+.cm444-row.hot span, .cm444-row.hot em { color: #ff3b2f; }

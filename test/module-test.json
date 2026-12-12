@@ -1,0 +1,9 @@
+{
+  "views": [
+    {"view": "data", "selectors": {".cm444": 1}}
+  ],
+  "rust": {"crates": ["wbs-computer"]},
+  "api": [
+    {"path": "/api/computer", "keys": ["seen"]}
+  ]
+}

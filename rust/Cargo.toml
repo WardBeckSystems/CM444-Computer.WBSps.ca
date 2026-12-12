@@ -1,0 +1,15 @@
+[package]
+name = "wbs-computer"
+description = "CM444 COMPUTER: the computer the Tap runs on, and how its load is spread: CPU per core, memory, the Tap's own CPU per module (its threads), bottlenecks logged"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+wbs-log.workspace = true
+wbs-plugin.workspace = true
+
+[build-dependencies]
+wbs-plugin-build.workspace = true
