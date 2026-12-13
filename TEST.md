@@ -21,8 +21,8 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 1. Open DATA → ANALYZERS, the page with NIELSEN. Make sure that CM444 is after it. Make sure that no alarm shows, and
    that CPU, RAM, the cores and SPREAD change each second.
 2. Run `stress-ng --cpu 1` (or a busy loop) to pin a core. Make sure that its bar goes red, BOTTLENECK blinks, and the
-   Tap's log says `bottleneck: core n pinned`.
-3. Stop the load. Make sure that the log says `bottleneck cleared`.
+   Tap's log says `bottleneck: core n pinned` after 10 s.
+3. Stop the load. Make sure that the log says `bottleneck cleared` after 10 s.
 4. Make sure that the screen draws five minutes, not more.
 
 5. On a Windows and on a macOS Tap: `curl localhost:8467/api/computer` gives `seen: true`, a list of cores and named

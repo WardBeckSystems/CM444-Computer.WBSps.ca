@@ -3,14 +3,15 @@
 //! the bottlenecks, and it writes them into the module's state.
 //!
 //! Why a separate file: this file holds the calculation and the bottleneck rules. lib.rs holds the state, the API and
-//! the start. proc.rs holds the reads of the counters.
+//! the start. proc.rs holds the reads of the counters. hold.rs holds the hold time of the bottleneck log.
 //!
 //! Used by: lib.rs (`start` runs the sampler thread, the tests make one tick).
 
 use crate::group_of;
+use crate::hold::{Hold, Line};
 use crate::os::{cores, load, mem, rss_kb, threads};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Instant;
 
 /// The thread ticks in one second (USER_HZ on Linux: 100; win.rs and mac.rs give their times in the same 1/100 s). Why: thread ticks become a share of a core.
@@ -39,16 +40,18 @@ pub(crate) struct Sampler {
     threads: HashMap<u64, (String, u64)>,
     /// The Tap's resident memory in kB, one point each second, max. HISTORY points.
     rss: VecDeque<u64>,
+    /// The bottlenecks of the last 10 s, for the log (hold.rs).
+    hold: Hold,
 }
 
 impl Sampler {
     /// Makes a sampler with a first read of the counters. Why: the first tick needs a read to compare with.
     pub(crate) fn new() -> Self {
-        Self { at: Instant::now(), cores: cores(), threads: threads(), rss: VecDeque::new() }
+        Self { at: Instant::now(), cores: cores(), threads: threads(), rss: VecDeque::new(), hold: Hold::default() }
     }
 
-    /// Reads the counters, calculates the shares and the bottlenecks, logs each bottleneck that starts or clears, and
-    /// writes the result into the state.
+    /// Reads the counters, calculates the shares and the bottlenecks, logs each bottleneck that held 10 s or cleared
+    /// for 10 s, and writes the result into the state.
     ///
     /// Why: GET /api/computer gives the result of the last tick, and the Logging rack keeps the bottlenecks.
     pub(crate) fn tick(&mut self) {
@@ -121,17 +124,14 @@ impl Sampler {
                 now.push(("grow".into(), format!("the Tap's memory still growing: {} → {} MB in five minutes", first / 1024, rss_kb / 1024)));
             }
         }
-        let mut s = crate::state().lock().unwrap_or_else(|e| e.into_inner());
-        let keys: HashSet<String> = now.iter().map(|(k, _)| k.clone()).collect();
-        for (k, msg) in &now {
-            if !s.open.contains(k) {
-                wbs_log::warn("computer", &format!("bottleneck: {msg}"));
+        // The log waits the hold time; the live list (s.now below) does not.
+        for line in self.hold.step(self.at, &now) {
+            match line {
+                Line::Start(msg) => wbs_log::warn("computer", &format!("bottleneck: {msg}")),
+                Line::Clear(k) => wbs_log::info("computer", &format!("bottleneck cleared: {k}")),
             }
         }
-        for k in s.open.difference(&keys) {
-            wbs_log::info("computer", &format!("bottleneck cleared: {k}"));
-        }
-        s.open = keys;
+        let mut s = crate::state().lock().unwrap_or_else(|e| e.into_inner());
         s.history.push_back([machine as f32, round1(tap_cpu) as f32, (rss_kb / 1024) as f32]);
         if s.history.len() > HISTORY {
             s.history.pop_front();

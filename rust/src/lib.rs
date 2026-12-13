@@ -13,13 +13,15 @@
 //! - The spread: the Tap's threads in groups by name, one group for each module that runs them (`venue-hockey`,
 //!   `rx3-aoip`, `rack-M462` …). Numbered copies (`http-31`, `http-33`) are one group. Each group has a share of a core.
 //! - The bottlenecks: one thread that holds most of a core (its work cannot spread), a pinned core, a machine short of
-//!   memory, Tap memory that keeps growing. The log gets each bottleneck when it starts and when it clears (the
-//!   Logging rack). Thus a bottleneck that came and went stays on record.
+//!   memory, Tap memory that keeps growing. The log gets each bottleneck when it held 10 s, and its clearing when
+//!   it was gone 10 s (the Logging rack). Thus a bottleneck that came and went stays on record, and a flap does not
+//!   fill the log. The live list in the API does not wait.
 //!
 //! The history is five minutes (the analyzers' rule), one point each second.
 //!
 //! This file holds the state, the API and the start. Other files:
 //! - sampler.rs: the tick each second, the shares and the bottleneck rules.
+//! - hold.rs: the hold time of the bottleneck log (10 s in, 10 s out).
 //! - proc.rs: the Linux back end (the /proc counters).
 //! - win.rs: the Windows back end.
 //! - mac.rs: the macOS back end.
@@ -29,6 +31,7 @@
 //! the back end of the system that the crate builds for.
 //! - plugin.rs: the plugin that connects the crate to the Tap host.
 
+mod hold;
 mod plugin;
 mod sampler;
 #[cfg(target_os = "linux")]
@@ -51,7 +54,7 @@ pub use plugin::plug;
 
 use sampler::Sampler;
 use serde_json::{json, Value};
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -63,8 +66,6 @@ struct State {
     now: Value,
     /// One point each second: machine CPU %, Tap CPU %, Tap memory MB.
     history: VecDeque<[f32; 3]>,
-    /// The bottlenecks open now (logged when they start and when they clear).
-    open: HashSet<String>,
 }
 
 /// The machine's memory, in kB, as each back end gives it.
