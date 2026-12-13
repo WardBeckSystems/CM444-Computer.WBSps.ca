@@ -1,19 +1,28 @@
 # Test: CM444 COMPUTER
 
-## Automated
+## Automated test
 
-From the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca)):
+Run this command in the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca)):
 
 ```sh
 node tools/module-test.mjs Computer.WBSps.ca
 ```
 
-It runs [test/module-test.json](test/module-test.json): `cargo test -p wbs-computer` (thread names grouped, a /proc
-stat line read, a second sampled), the XTM headless on DATA, and `GET /api/computer` when the Tap answers.
+The command uses [test/module-test.json](test/module-test.json). It checks these items:
 
-## By hand
+| Check | What it checks |
+|---|---|
+| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. One second sampled. |
+| The XTM, headless, on DATA | One `.cm444` module |
+| `GET /api/computer` (only when the Tap answers) | The key `seen` |
 
-1. DATA → ANALYZERS, the page with NIELSEN: CM444 after it. No alarm; CPU, RAM, the cores and SPREAD move each second.
-2. `stress-ng --cpu 1` (or any busy loop) pins a core: its bar goes red, BOTTLENECK blinks, the Tap's log says
-   `bottleneck: core n pinned`; stop it and the log says `bottleneck cleared`.
-3. The screen draws five minutes, never more.
+## Test by hand
+
+1. Open DATA → ANALYZERS, the page with NIELSEN. Make sure that CM444 is after it. Make sure that no alarm shows, and
+   that CPU, RAM, the cores and SPREAD change each second.
+2. Run `stress-ng --cpu 1` (or a busy loop) to pin a core. Make sure that its bar goes red, BOTTLENECK blinks, and the
+   Tap's log says `bottleneck: core n pinned`.
+3. Stop the load. Make sure that the log says `bottleneck cleared`.
+4. Make sure that the screen draws five minutes, not more.
+
+Last test by hand: no record.

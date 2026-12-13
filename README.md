@@ -1,26 +1,54 @@
 # CM444 COMPUTER
 
-The computer the Ward-Beck Audio Tap runs on, and how its load is spread: a module in the XTM's DATA → ANALYZERS rack,
-after NIELSEN.
+CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how the Tap's load is spread.
 
-| On the face | What |
+- The XTM shows it in **DATA → ANALYZERS**, after NIELSEN.
+- The Tap runs it (`GET /api/computer`, crate `wbs-computer`).
+- The user asked for it (user, 2026-12-12: "a computer module that is really a computer and process diagnosis. how is
+  the dsp load spread … cpu usage … ram usage … bottle necks … could also be with the logging").
+
+## Controls
+
+| On the face | What it shows |
 |---|---|
-| the screen | five minutes: the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core), the Tap's memory (red) |
-| CORES | a bar a core, how busy each is now (red when pinned) |
-| CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD | the machine and the Tap, now |
-| SPREAD | the Tap's work by module: its threads grouped by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core; red when one thread holds most of a core (that work cannot spread) |
-| BOTTLENECK | yellow blinking: a thread holding ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, or the Tap's memory still growing over five minutes |
+| The screen | Five minutes: the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core), the Tap's memory (red) |
+| CORES | One bar for each core: how busy the core is now. The bar is red when the core is pinned (≥ 95 %). |
+| CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD | The machine and the Tap, now |
+| SPREAD | The Tap's work by module: its threads in groups by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core. A group is red when one thread holds most of a core (that work cannot spread). |
+| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, or Tap memory that keeps growing over five minutes |
 
-Every bottleneck is written to the Tap's log when it starts and when it clears (`computer` area), so the Logging rack
-keeps one that came and went.
+The Tap writes each bottleneck to its log when it starts and when it clears (area `computer`). Thus the Logging rack
+keeps a bottleneck that came and went.
 
-## The Tap side (rust/, crate `wbs-computer`)
+Without the Tap, the module shows **NO TAP**. Without Linux `/proc`, it shows **CANNOT SEE**.
 
-`GET /api/computer` — read once a second from the kernel's counters (Linux `/proc`; elsewhere `seen: false`):
-`machine` (cpu, cores[], load, mem_total_mb, mem_used_mb, mem_pct, swap_used_mb), `tap` (cpu, rss_mb, threads,
-groups), `spread[]` (name, cpu, threads, hottest, hottest_name), `bottlenecks[]` (key, what), `history` (five minutes,
-a point a second: machine_cpu, tap_cpu, tap_rss_mb).
+## API
+
+`GET /api/computer`. The Tap reads the kernel's counters one time each second (Linux `/proc`; on other systems
+`seen: false`).
+
+| Field | Contents |
+|---|---|
+| `seen` | `true` when the counters are readable; else `false` and `why` |
+| `machine` | `cpu`, `cores[]`, `load`, `mem_total_mb`, `mem_used_mb`, `mem_pct`, `swap_used_mb` |
+| `tap` | `cpu`, `rss_mb`, `threads`, `groups` |
+| `spread[]` | `name`, `cpu`, `threads`, `hottest`, `hottest_name` |
+| `bottlenecks[]` | `key`, `what` |
+| `history` | Five minutes, one point each second: `machine_cpu`, `tap_cpu`, `tap_rss_mb` |
+
+## Files
+
+| File | Job |
+|---|---|
+| `rust/src/lib.rs` | The state, `GET /api/computer`, the thread groups and the start |
+| `rust/src/sampler.rs` | The tick each second: the shares, the spread and the bottleneck rules |
+| `rust/src/proc.rs` | The reads of the `/proc` counters |
+| `rust/src/plugin.rs` | The plugin for the Tap host: the route |
+| `rust/build.rs` | Writes the plugin's endpoint catalogue |
+| `web/index.ts` | The face: the CM444 module, its poll and its paint |
+| `web/computer.css` | The face's styles |
+| `test/module-test.json` | The checks for `tools/module-test.mjs` (see [TEST.md](TEST.md)) |
 
 ## Licence
 
-Apache 2.0 (LICENSE, NOTICE). © 2016 Tony Kuzub, contributor and maintainer.
+Licensed under the Apache License 2.0 (see LICENSE and NOTICE). © 2016 Tony Kuzub, contributor and maintainer.

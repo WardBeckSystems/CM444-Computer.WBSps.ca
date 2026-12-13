@@ -1,26 +1,37 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * CM444 COMPUTER (DATA → ANALYZERS, after NIELSEN; user, 2026-12-12: "a computer module that is really a computer and
- * process diagnosis. how is the dsp load spread … cpu usage … ram usage … bottle necks").
+ * The face of CM444 COMPUTER (DATA → ANALYZERS, after NIELSEN).
  *
- *   the screen   five minutes: the machine's CPU (green), the Tap's (yellow, 100 % = a core), the Tap's memory (red)
- *   CORES        a bar a core, how busy each is now
- *   the lines    CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD
- *   SPREAD       the Tap's work by module (its threads by name), each a share of a core, the busiest first; a group
- *                whose one thread holds most of a core in red (that work cannot spread)
- *   the alarm    a bottleneck now, in the yellow blinking dot matrix; each is also written to the Tap's log (Logging)
- * It reads GET /api/computer once a second, only while it shows.
+ * Why: the user asked for it (user, 2026-12-12: "a computer module that is really a computer and process diagnosis.
+ * how is the dsp load spread … cpu usage … ram usage … bottle necks").
+ *
+ * - The screen: five minutes of the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core) and the Tap's
+ *   memory (red).
+ * - CORES: one bar for each core. The bar shows how busy the core is now.
+ * - The lines: CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD.
+ * - SPREAD: the Tap's work by module (its threads by name), each a share of a core, the busiest first. A group is red
+ *   when one of its threads holds most of a core (that work cannot spread).
+ * - The alarm: a bottleneck now, in the yellow blinking dot matrix. The Tap also writes each bottleneck to its log
+ *   (Logging).
+ *
+ * The face reads GET /api/computer one time each second, only while it shows.
+ * Used by: the XTM's src/views/data-stream-view.ts (ComputerModule).
  */
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { module } from '../../src/modules/wbs-module';
 import { setDotAlarm } from '../../src/views/xtm/lib/dot-name';
 import { registerApiHover } from '../../src/app/api-hover';
 
+/** The Tap's address. Why: the face polls the Tap's API. */
 const DAEMON = 'http://localhost:8467';
+/** The number of SPREAD rows. Why: the rows must fit the face's height. */
 const SPREAD = 9;
+/** A thread at this share of a core (%) shows red. Why: the same limit as THREAD_HOT in the Tap. */
 const HOT = 85;
 
+/** One SPREAD group, as GET /api/computer gives it. Why: the type of the reply. */
 interface Group { name: string; cpu: number; threads: number; hottest: number; hottest_name: string }
+/** The reply of GET /api/computer. Why: the type of the reply. */
 interface Computer {
   seen: boolean; why?: string;
   machine?: { cpu: number; cores: number[]; load: number[]; mem_total_mb: number; mem_used_mb: number; mem_pct: number; swap_used_mb: number };
@@ -30,7 +41,9 @@ interface Computer {
   history?: { points: [number, number, number][] };
 }
 
+/** Escapes text for HTML. Why: thread names go into innerHTML. */
 const esc = (v: unknown): string => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+/** The lines: [id, label, title]. Why: the face draws one row for each, and the poll fills each by its id. */
 const LINES: [string, string, string][] = [
   ['cpu', 'CPU', 'The whole machine: every core’s busy share, averaged'],
   ['tap', 'TAP CPU', 'The Tap’s own CPU (100 % = one core)'],
@@ -40,6 +53,7 @@ const LINES: [string, string, string][] = [
   ['load', 'LOAD', 'The load average: 1, 5 and 15 minutes'],
 ];
 
+/** Gives the HTML of the CM444 module. Why: ComputerModule builds its element from it. */
 export const computerFace = (): string =>
   module({ model: 'CM444', does: 'COMPUTER', cls: 'cm444', attrs: { 'data-rack-units': 2, style: '--rack-units:2' },
     body: `<div class="cm444-alarm"></div>
@@ -49,12 +63,18 @@ export const computerFace = (): string =>
       <div class="cm444-head">SPREAD</div>
       <div class="cm444-spread"></div>` });
 
+/**
+ * The CM444 module: its element, its poll and its paint.
+ *
+ * Why: data-stream-view.ts appends `el` to the ANALYZERS rack. The poll runs only while the module shows ("lazy off screen").
+ */
 export class ComputerModule {
   readonly el: HTMLElement;
   private timer = new ShownTimer(1000, () => void this.poll());
   private cells = new Map<string, HTMLElement>();
   private last: Computer | null = null;
 
+  /** Builds the element, watches it for the poll, and registers the API hover. Why: one call gives a module that is ready. */
   constructor() {
     const t = document.createElement('template');
     t.innerHTML = computerFace().trim();
@@ -67,21 +87,24 @@ export class ComputerModule {
     } : null));
   }
 
+  /** Reads GET /api/computer and paints. Why: ShownTimer calls it each second while the module shows. */
   private async poll(): Promise<void> {
     let c: Computer | null = null;
     try {
       const r = await fetch(`${DAEMON}/api/computer`, { cache: 'no-store' });
       if (r.ok) c = await r.json();
-    } catch { /* no Tap */ }
+    } catch { /* No Tap. */ }
     this.last = c;
     this.paint(c);
   }
 
+  /** Writes a line's value only when it changed. Why: fewer DOM writes each second. */
   private set(id: string, v: string): void {
     const e = this.cells.get(id);
     if (e && e.textContent !== v) e.textContent = v;
   }
 
+  /** Paints the alarm, the lines, the cores, the spread and the screen. Why: one paint for each reply (NO TAP when null). */
   private paint(c: Computer | null): void {
     const alarm = this.el.querySelector('.cm444-alarm');
     this.el.classList.toggle('ir-idle', !c?.seen);
@@ -100,7 +123,7 @@ export class ComputerModule {
     this.set('rss', `${(t.rss_mb / 1024).toFixed(2)} GB`);
     this.set('thr', `${t.threads} · ${t.groups} MODULES`);
     this.set('load', m.load.map((x) => x.toFixed(1)).join(' '));
-    // the cores
+    // The cores.
     const cores = this.el.querySelector<HTMLElement>('.cm444-cores')!;
     if (cores.childElementCount !== m.cores.length) cores.innerHTML = m.cores.map((_, i) => `<i title="core ${i}"><b></b></i>`).join('');
     m.cores.forEach((p, i) => {
@@ -110,7 +133,7 @@ export class ComputerModule {
       bar.classList.toggle('hot', p >= 95);
       (cores.children[i] as HTMLElement).title = `core ${i}: ${p.toFixed(0)} %`;
     });
-    // the spread
+    // The spread.
     const top = (c.spread ?? []).slice(0, SPREAD);
     const max = Math.max(100, ...top.map((g) => g.cpu));
     this.el.querySelector('.cm444-spread')!.innerHTML = top.map((g) => {
@@ -121,6 +144,7 @@ export class ComputerModule {
     this.graph(c.history?.points ?? []);
   }
 
+  /** Draws the five-minute screen: the Tap's memory (red), the Tap's CPU (yellow), the machine's CPU (green). Why: the screen shows the trend. */
   private graph(pts: [number, number, number][]): void {
     const cv = this.el.querySelector<HTMLCanvasElement>('.cm444-graph')!;
     const w = cv.clientWidth || 300, h = cv.clientHeight || 110, dpr = devicePixelRatio || 1;
