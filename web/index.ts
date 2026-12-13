@@ -21,9 +21,10 @@ import { ShownTimer } from '../../src/modules/visible-loop';
 import { module } from '../../src/modules/wbs-module';
 import { setDotAlarm } from '../../src/views/xtm/lib/dot-name';
 import { registerApiHover } from '../../src/app/api-hover';
+import { tapBase } from '../../src/core/tap-base';
 
 /** The Tap's address. Why: the face polls the Tap's API. */
-const DAEMON = 'http://localhost:8467';
+const DAEMON = tapBase();
 /** The number of SPREAD rows. Why: the rows must fit the face's height. */
 const SPREAD = 9;
 /** A thread at this share of a core (%) shows red. Why: the same limit as THREAD_HOT in the Tap. */
