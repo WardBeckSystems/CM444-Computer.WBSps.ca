@@ -12,7 +12,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 
 | Check | What it checks |
 |---|---|
-| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. One second sampled. |
+| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. |
 | The XTM, headless, on DATA | One `.cm444` module |
 | `GET /api/computer` (only when the Tap answers) | The key `seen` |
 
@@ -24,5 +24,11 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
    Tap's log says `bottleneck: core n pinned`.
 3. Stop the load. Make sure that the log says `bottleneck cleared`.
 4. Make sure that the screen draws five minutes, not more.
+
+5. On a Windows and on a macOS Tap: `curl localhost:8467/api/computer` gives `seen: true`, a list of cores and named
+   thread groups. On Windows, the LOAD line is hidden.
+
+To check that the back ends compile on Linux: `cargo clippy -p wbs-computer --target x86_64-pc-windows-gnu` and
+`cargo clippy -p wbs-computer --target aarch64-apple-darwin`.
 
 Last test by hand: no record.

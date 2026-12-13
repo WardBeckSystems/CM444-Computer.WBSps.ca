@@ -8,12 +8,12 @@
 //! Used by: lib.rs (`start` runs the sampler thread, the tests make one tick).
 
 use crate::group_of;
-use crate::proc::{cores, meminfo, read, status_kb, threads};
+use crate::os::{cores, load, mem, rss_kb, threads};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::time::Instant;
 
-/// The kernel's clock ticks in one second (USER_HZ: 100 on each Linux that the Tap runs on). Why: thread ticks become a share of a core.
+/// The thread ticks in one second (USER_HZ on Linux: 100; win.rs and mac.rs give their times in the same 1/100 s). Why: thread ticks become a share of a core.
 const HZ: f64 = 100.0;
 /// Five minutes, one point each second. Why: the analyzers hold max. five minutes ("five-minute history").
 const HISTORY: usize = 300;
@@ -36,7 +36,7 @@ fn round1(x: f64) -> f64 {
 pub(crate) struct Sampler {
     at: Instant,
     cores: Vec<(u64, u64)>,
-    threads: HashMap<u32, (String, u64)>,
+    threads: HashMap<u64, (String, u64)>,
     /// The Tap's resident memory in kB, one point each second, max. HISTORY points.
     rss: VecDeque<u64>,
 }
@@ -66,12 +66,12 @@ impl Sampler {
             .collect();
         self.cores = c;
         let machine = if per_core.is_empty() { 0.0 } else { round1(per_core.iter().sum::<f64>() / per_core.len() as f64) };
-        let m = meminfo();
-        let total = m.get("MemTotal").copied().unwrap_or(0);
-        let avail = m.get("MemAvailable").copied().unwrap_or(0);
-        let swap_used = m.get("SwapTotal").copied().unwrap_or(0).saturating_sub(m.get("SwapFree").copied().unwrap_or(0));
+        let m = mem();
+        let (total, avail) = (m.total_kb, m.avail_kb);
+        let swap_used = m.swap_used_kb.unwrap_or(0);
         let mem_pct = if total == 0 { 0.0 } else { round1(100.0 * (total - avail.min(total)) as f64 / total as f64) };
-        let load: Vec<f64> = read("/proc/loadavg").split_whitespace().take(3).filter_map(|x| x.parse().ok()).collect();
+        // Windows has no load average: an empty list, and the face hides the LOAD line.
+        let load: Vec<f64> = load().map(Vec::from).unwrap_or_default();
         // The Tap's threads, in groups.
         let th = threads();
         let mut groups: BTreeMap<String, (f64, usize, f64, String)> = BTreeMap::new(); // name → (cpu, threads, hottest, its name)
@@ -86,6 +86,7 @@ impl Sampler {
                 g.3 = name.clone();
             }
         }
+        let thread_count = th.len();
         self.threads = th;
         let tap_cpu: f64 = groups.values().map(|g| g.0).sum();
         let mut spread: Vec<Value> = groups
@@ -93,7 +94,7 @@ impl Sampler {
             .map(|(n, g)| json!({"name": n, "cpu": round1(g.0), "threads": g.1, "hottest": round1(g.2), "hottest_name": g.3}))
             .collect();
         spread.sort_by(|a, b| b["cpu"].as_f64().partial_cmp(&a["cpu"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));
-        let rss_kb = status_kb("VmRSS");
+        let rss_kb = rss_kb();
         self.rss.push_back(rss_kb);
         if self.rss.len() > HISTORY {
             self.rss.pop_front();
@@ -140,10 +141,10 @@ impl Sampler {
             "machine": {
                 "cpu": machine, "cores": per_core, "load": load,
                 "mem_total_mb": total / 1024, "mem_used_mb": total.saturating_sub(avail) / 1024, "mem_pct": mem_pct,
-                "swap_used_mb": swap_used / 1024,
+                "swap_used_mb": m.swap_used_kb.map(|k| k / 1024),
             },
             "tap": {
-                "cpu": round1(tap_cpu), "rss_mb": rss_kb / 1024, "threads": status_kb("Threads"),
+                "cpu": round1(tap_cpu), "rss_mb": rss_kb / 1024, "threads": thread_count,
                 "groups": groups.len(),
             },
             "spread": spread,

@@ -35,7 +35,7 @@ interface Group { name: string; cpu: number; threads: number; hottest: number; h
 /** The reply of GET /api/computer. Why: the type of the reply. */
 interface Computer {
   seen: boolean; why?: string;
-  machine?: { cpu: number; cores: number[]; load: number[]; mem_total_mb: number; mem_used_mb: number; mem_pct: number; swap_used_mb: number };
+  machine?: { cpu: number; cores: number[]; load: number[]; mem_total_mb: number; mem_used_mb: number; mem_pct: number; swap_used_mb: number | null };
   tap?: { cpu: number; rss_mb: number; threads: number; groups: number };
   spread?: Group[];
   bottlenecks?: { key: string; what: string }[];
@@ -120,10 +120,13 @@ export class ComputerModule {
     alarm?.setAttribute('title', b.map((x) => x.what).join('\n'));
     this.set('cpu', `${m.cpu.toFixed(0)} % · ${m.cores.length} CORES`);
     this.set('tap', `${t.cpu.toFixed(0)} %`);
-    this.set('ram', `${(m.mem_used_mb / 1024).toFixed(1)} / ${(m.mem_total_mb / 1024).toFixed(1)} GB${m.swap_used_mb > 0 ? ` +${m.swap_used_mb} MB SWAP` : ''}`);
+    this.set('ram', `${(m.mem_used_mb / 1024).toFixed(1)} / ${(m.mem_total_mb / 1024).toFixed(1)} GB${(m.swap_used_mb ?? 0) > 0 ? ` +${m.swap_used_mb} MB SWAP` : ''}`);
     this.set('rss', `${(t.rss_mb / 1024).toFixed(2)} GB`);
     this.set('thr', `${t.threads} · ${t.groups} MODULES`);
     this.set('load', m.load.map((x) => x.toFixed(1)).join(' '));
+    // Windows has no load average: the Tap gives an empty list, and the LOAD line hides.
+    const loadRow = this.cells.get('load')?.parentElement;
+    if (loadRow) loadRow.hidden = m.load.length === 0;
     // The cores.
     const cores = this.el.querySelector<HTMLElement>('.cm444-cores')!;
     if (cores.childElementCount !== m.cores.length) cores.innerHTML = m.cores.map((_, i) => `<i title="core ${i}"><b></b></i>`).join('');

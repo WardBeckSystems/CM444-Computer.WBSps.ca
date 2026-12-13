@@ -20,17 +20,19 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 The Tap writes each bottleneck to its log when it starts and when it clears (area `computer`). Thus the Logging rack
 keeps a bottleneck that came and went.
 
-Without the Tap, the module shows **NO TAP**. Without Linux `/proc`, it shows **CANNOT SEE**.
+Without the Tap, the module shows **NO TAP**. When the Tap cannot read the counters, it shows **CANNOT SEE**.
+
+Windows has no load average: there the LOAD line is hidden, and the swap is not shown.
 
 ## API
 
-`GET /api/computer`. The Tap reads the kernel's counters one time each second (Linux `/proc`; on other systems
-`seen: false`).
+`GET /api/computer`. The Tap reads the system's counters one time each second: Linux `/proc`, the Windows API or the
+macOS Mach API. On other systems, `seen: false`.
 
 | Field | Contents |
 |---|---|
 | `seen` | `true` when the counters are readable; else `false` and `why` |
-| `machine` | `cpu`, `cores[]`, `load`, `mem_total_mb`, `mem_used_mb`, `mem_pct`, `swap_used_mb` |
+| `machine` | `cpu`, `cores[]`, `load` (empty on Windows), `mem_total_mb`, `mem_used_mb`, `mem_pct`, `swap_used_mb` (`null` on Windows) |
 | `tap` | `cpu`, `rss_mb`, `threads`, `groups` |
 | `spread[]` | `name`, `cpu`, `threads`, `hottest`, `hottest_name` |
 | `bottlenecks[]` | `key`, `what` |
@@ -42,7 +44,10 @@ Without the Tap, the module shows **NO TAP**. Without Linux `/proc`, it shows **
 |---|---|
 | `rust/src/lib.rs` | The state, `GET /api/computer`, the thread groups and the start |
 | `rust/src/sampler.rs` | The tick each second: the shares, the spread and the bottleneck rules |
-| `rust/src/proc.rs` | The reads of the `/proc` counters |
+| `rust/src/proc.rs` | The Linux back end: the reads of the `/proc` counters |
+| `rust/src/win.rs` | The Windows back end: the same counters from the Windows API |
+| `rust/src/mac.rs` | The macOS back end: the same counters from the Mach and BSD API |
+| `rust/src/none.rs` | The back end for other systems: it cannot read (`seen: false`) |
 | `rust/src/plugin.rs` | The plugin for the Tap host: the route |
 | `rust/build.rs` | Writes the plugin's endpoint catalogue |
 | `web/index.ts` | The face: the CM444 module, its poll and its paint |

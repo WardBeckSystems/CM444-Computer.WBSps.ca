@@ -5,9 +5,10 @@
 //! Why: the user asked for it (user, 2026-12-12: "a computer module that is really a computer and process
 //! diagnosis. how is the dsp load spread … cpu usage … ram usage … bottle necks … could also be with the logging").
 //!
-//! Each second, the sampler reads the kernel's counters (Linux /proc). On other systems, the module says that it
-//! cannot see. It gives:
-//! - The machine: the busy share of each core, the memory used and the total, the swap, the load average.
+//! Each second, the sampler reads the system's counters: Linux /proc, the Windows API or the macOS Mach API. On other
+//! systems, the module says that it cannot see. It gives:
+//! - The machine: the busy share of each core, the memory used and the total, the swap, the load average (not on
+//!   Windows: Windows has no load average).
 //! - The Tap: its CPU (100 % = one core), its resident memory, its threads.
 //! - The spread: the Tap's threads in groups by name, one group for each module that runs them (`venue-hockey`,
 //!   `rx3-aoip`, `rack-M462` …). Numbered copies (`http-31`, `http-33`) are one group. Each group has a share of a core.
@@ -19,12 +20,33 @@
 //!
 //! This file holds the state, the API and the start. Other files:
 //! - sampler.rs: the tick each second, the shares and the bottleneck rules.
-//! - proc.rs: the reads of the /proc counters.
+//! - proc.rs: the Linux back end (the /proc counters).
+//! - win.rs: the Windows back end.
+//! - mac.rs: the macOS back end.
+//! - none.rs: the back end for other systems (it cannot read).
+//!
+//! Each back end gives the same functions: `readable`, `cores`, `mem`, `rss_kb`, `threads`, `load`. The module `os` is
+//! the back end of the system that the crate builds for.
 //! - plugin.rs: the plugin that connects the crate to the Tap host.
 
 mod plugin;
-mod proc;
 mod sampler;
+#[cfg(target_os = "linux")]
+mod proc;
+#[cfg(target_os = "linux")]
+use proc as os;
+#[cfg(windows)]
+mod win;
+#[cfg(windows)]
+use win as os;
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(target_os = "macos")]
+use mac as os;
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+mod none;
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+use none as os;
 pub use plugin::plug;
 
 use sampler::Sampler;
@@ -43,6 +65,33 @@ struct State {
     history: VecDeque<[f32; 3]>,
     /// The bottlenecks open now (logged when they start and when they clear).
     open: HashSet<String>,
+}
+
+/// The machine's memory, in kB, as each back end gives it.
+///
+/// Why: the RAM line and the "memory short" and "swap" bottlenecks need these values on each system.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub(crate) struct Mem {
+    /// All the physical memory.
+    pub total_kb: u64,
+    /// The memory that a program can get without swap.
+    pub avail_kb: u64,
+    /// The swap in use. `None` when the system does not give it (Windows).
+    pub swap_used_kb: Option<u64>,
+}
+
+/// Gives the name of a thread that has no name: the program's name, cut to 15 bytes.
+///
+/// Why: on Linux, a thread without a name has the program's name (`ward-beck-audio`). Windows and macOS give an empty
+/// name. The same name on each system gives the same SPREAD group.
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn unnamed() -> String {
+    let n = std::env::current_exe().ok().and_then(|p| Some(p.file_stem()?.to_string_lossy().into_owned())).unwrap_or_else(|| "main".into());
+    let mut end = n.len().min(15);
+    while !n.is_char_boundary(end) {
+        end -= 1;
+    }
+    n[..end].to_string()
 }
 
 /// Gives the module's one state. Why: the sampler thread and the API share it.
@@ -83,13 +132,14 @@ pub fn group_of(name: &str) -> String {
 
 /// Starts the sampler thread (only one time).
 ///
-/// Why: plugin.rs calls it when the Tap plugs the module in. Without /proc, the state says that the module cannot see.
+/// Why: plugin.rs calls it when the Tap plugs the module in. When the back end cannot read the counters, the state
+/// says that the module cannot see, and why.
 pub fn start() {
     static ONCE: OnceLock<()> = OnceLock::new();
     ONCE.get_or_init(|| {
-        if !std::path::Path::new("/proc/self/task").exists() {
+        if !os::readable() {
             state().lock().unwrap_or_else(|e| e.into_inner()).now =
-                json!({"seen": false, "why": "this computer's counters are not readable here (Linux /proc only, for now)"});
+                json!({"seen": false, "why": format!("this computer's counters are not readable here ({})", std::env::consts::OS)});
             return;
         }
         std::thread::Builder::new()
@@ -108,7 +158,6 @@ pub fn start() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::proc::ticks;
 
     #[test]
     fn numbered_copies_are_one_group() {
@@ -133,10 +182,45 @@ mod tests {
         assert_eq!(group_of("-12"), "-12");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_stat_line_gives_its_ticks() {
         let l = "42 (rx3 (aoip)) S 1 1 1 0 -1 4194560 0 0 0 0 150 25 0 0 20 0 1 0";
-        assert_eq!(ticks(l), Some(175));
+        assert_eq!(crate::proc::ticks(l), Some(175));
+    }
+
+    #[test]
+    fn the_back_end_reads_this_computer() {
+        assert!(os::readable());
+        assert!(!os::cores().is_empty());
+        let m = os::mem();
+        assert!(m.total_kb > 0 && m.avail_kb <= m.total_kb);
+        assert!(os::rss_kb() > 0);
+        // This thread has a name: the test harness names each test thread by its test.
+        let th = os::threads();
+        assert!(th.values().any(|(n, _)| !n.is_empty()));
+        if cfg!(any(target_os = "linux", target_os = "macos")) {
+            assert!(os::load().is_some());
+        }
+    }
+
+    #[test]
+    fn a_named_thread_shows_by_its_name() {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let (up_tx, up_rx) = std::sync::mpsc::channel::<()>();
+        let h = std::thread::Builder::new()
+            .name("cm444-probe".into())
+            .spawn(move || {
+                up_tx.send(()).ok();
+                rx.recv().ok()
+            })
+            .unwrap();
+        // The new thread sets its own name when it starts: wait until it runs.
+        up_rx.recv().ok();
+        let found = os::threads().values().any(|(n, _)| n == "cm444-probe");
+        tx.send(()).ok();
+        h.join().ok();
+        assert!(found);
     }
 
     #[test]
