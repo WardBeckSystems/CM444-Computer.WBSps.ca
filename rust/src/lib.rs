@@ -64,13 +64,21 @@ pub fn status() -> Value {
 }
 
 /// Gives the group of a thread name: the number of a numbered copy is removed (`http-33` → `http`, `rack-M462.2` → `rack-M462`).
+/// Only a number after a separator (`-`, `.`, `_`, `#`, `:`, space) is a copy number. A number right after a letter is part
+/// of the name (`a566`, `rack-M464`, `pod-POD16`).
 ///
 /// Why: the SPREAD shows the load of each module, not of each thread. A module can run many threads with the same name.
 pub fn group_of(name: &str) -> String {
     let t = name.trim();
     let cut = t.trim_end_matches(|c: char| c.is_ascii_digit());
-    let cut = if cut.len() < t.len() { cut.trim_end_matches(['-', '.', '_', ' ', ':', '#']) } else { cut };
-    if cut.is_empty() { t.to_string() } else { cut.to_string() }
+    let sep = ['-', '.', '_', ' ', ':', '#'];
+    if cut.len() < t.len() && cut.ends_with(sep) {
+        let base = cut.trim_end_matches(sep);
+        if !base.is_empty() {
+            return base.to_string();
+        }
+    }
+    t.to_string()
 }
 
 /// Starts the sampler thread (only one time).
@@ -110,6 +118,19 @@ mod tests {
         assert_eq!(group_of("venue-hockey"), "venue-hockey");
         assert_eq!(group_of("ward-beck-audio"), "ward-beck-audio");
         assert_eq!(group_of("1234"), "1234");
+    }
+
+    #[test]
+    fn a_number_after_a_letter_is_part_of_the_name() {
+        assert_eq!(group_of("a566"), "a566");
+        assert_eq!(group_of("rack-M464"), "rack-M464");
+        assert_eq!(group_of("rack-M462B.43"), "rack-M462B");
+        assert_eq!(group_of("pod-POD16"), "pod-POD16");
+        assert_eq!(group_of("pod-POD16.2"), "pod-POD16");
+        assert_eq!(group_of("ltc-reader-2"), "ltc-reader");
+        assert_eq!(group_of("ndi-rx-4"), "ndi-rx");
+        assert_eq!(group_of("panel-12"), "panel");
+        assert_eq!(group_of("-12"), "-12");
     }
 
     #[test]
