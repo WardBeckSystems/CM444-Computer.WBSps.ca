@@ -24,7 +24,11 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
    Tap's log says `bottleneck: core n pinned` after 10 s.
 3. Stop the load. Make sure that the log says `bottleneck cleared` after 10 s.
 4. Make sure that the screen draws five minutes, not more.
-5. Linux: `chrt -p $(pgrep -xo pipewire)`. When it says SCHED_OTHER, `curl localhost:8467/api/computer` lists the
+5. A split Tap (`WBS_PROCESSES=racks`): make sure that the head says PROCESSES, that the rows are the busiest
+   processes (TURRET-3, ENGINE, …), and that the tooltip of a row gives ward-beck-<name>, its PID (444nnn when the
+   binary has cap_checkpoint_restore), memory, threads and restarts. `kill -9` one turret process: make sure that its
+   restarts count goes up in the tooltip. TAP CPU, TAP RAM and THREADS are the sums of all processes.
+6. Linux: `chrt -p $(pgrep -xo pipewire)`. When it says SCHED_OTHER, `curl localhost:8467/api/computer` lists the
    bottleneck `pipewire-rt` ("PipeWire not real-time: add the user to the pipewire group and log in again") within a
    minute of the Tap's start. Add the user to the group (`sudo usermod -aG pipewire $USER`), log in again, and make
    sure that `chrt` says SCHED_FIFO and that the bottleneck is gone.

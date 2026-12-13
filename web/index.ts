@@ -16,8 +16,12 @@
  *   when one of its threads holds most of a core (that work cannot spread).
  * - The alarm: a bottleneck now, in the yellow blinking dot matrix. The Tap also writes each bottleneck to its log
  *   (Logging).
+ * - PROCESSES (a split Tap, WBS_PROCESSES=racks; during a rolling upgrade the head says ROLLING n LEFT): the SPREAD lists the Tap's processes in place of the thread groups,
+ *   the busiest first: ward-beck-<name>, its share of a core, its PID (444nnn when the Tap could aim it), memory,
+ *   threads and restarts in the tooltip. TAP CPU, TAP RAM and THREADS are the sums of all processes (user,
+ *   2026-12-13: "Each turret and each panel and each NMOS and each control should be a process there", "all names").
  *
- * The face reads GET /api/computer one time each second, only while it shows.
+ * The face reads GET /api/computer and GET /api/processes one time each second, only while it shows.
  * Used by: the XTM's src/views/data-stream-view.ts (ComputerModule).
  */
 import { ShownTimer } from '../../src/modules/visible-loop';
@@ -52,6 +56,44 @@ interface Computer {
   pages?: Page[];
 }
 
+/** One process of a split Tap, as GET /api/processes gives it (Tap host/src/racks/forward.rs). Why: the type of the reply. */
+export interface Proc {
+  name: string; exe?: string; pid: number | null; pid_slot?: number | null; up: boolean; restarts?: number;
+  last_exit?: string | null; plugins?: string[]; worker?: { kind: string; n: number } | null;
+  version?: string; binary?: number; rolling?: boolean;
+  stats?: { cpu_pct: number | null; rss_kb: number | null; threads: number | null } | null;
+}
+/** The reply of GET /api/processes. Why: the type of the reply. */
+export interface Processes {
+  mode: string; supervisor: (Proc['stats'] & { pid?: number; binary?: number }) | null; racks: Proc[];
+  roll?: { running: boolean; state: string; left: number; current?: { name: string } | null };
+}
+
+/** One row of the PROCESSES list. Why: `paint` draws the rows from it. */
+export interface ProcRow { name: string; cpu: number; title: string; down: boolean }
+
+/**
+ * Gives the rows of the PROCESSES list (the busiest first, a stopped process first of all) and the sums of all
+ * processes with the supervisor: CPU (100 % = one core), resident memory (MB) and threads.
+ * Why: in a split Tap each process does one job, so the list of processes is the spread of the load.
+ */
+export function processRows(p: Processes): { rows: ProcRow[]; cpu: number; rss_mb: number; threads: number } {
+  const sup = p.supervisor;
+  let cpu = sup?.cpu_pct ?? 0, rss = (sup?.rss_kb ?? 0) / 1024, threads = sup?.threads ?? 0;
+  const rows = p.racks.map((r) => {
+    const s = r.stats;
+    cpu += s?.cpu_pct ?? 0;
+    rss += (s?.rss_kb ?? 0) / 1024;
+    threads += s?.threads ?? 0;
+    const pid = r.pid == null ? 'not running' : `PID ${r.pid}${r.pid_slot && r.pid !== r.pid_slot ? ` (slot ${r.pid_slot})` : ''}`;
+    const what = r.worker ? `${r.worker.kind} ${r.worker.n}` : (r.plugins ?? []).join(', ');
+    const title = `${r.exe ?? `ward-beck-${r.name}`}: ${pid}; ${(s?.cpu_pct ?? 0).toFixed(1)} % of a core, ${((s?.rss_kb ?? 0) / 1024).toFixed(0)} MB, ${s?.threads ?? 0} threads; restarts ${r.restarts ?? 0}${r.last_exit ? ` (last: ${r.last_exit})` : ''}${what ? `; ${what}` : ''}${r.version ? `; version ${r.version}` : ''}${p.roll?.running && r.binary && r.binary !== sup?.binary ? ' (new binary)' : ''}`;
+    return { name: r.name, cpu: s?.cpu_pct ?? 0, title, down: !r.up && !r.rolling };
+  });
+  rows.sort((a, b) => Number(b.down) - Number(a.down) || b.cpu - a.cpu);
+  return { rows, cpu, rss_mb: rss, threads };
+}
+
 /** Escapes text for HTML. Why: thread names go into innerHTML. */
 const esc = (v: unknown): string => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 /** The lines: [id, label, title]. Why: the face draws one row for each, and the poll fills each by its id. */
@@ -84,7 +126,7 @@ export const computerFace = (): string =>
       <canvas class="cm444-graph" width="300" height="110" title="Five minutes: the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core), the Tap's memory (red, its own scale)"></canvas>
       <div class="cm444-cores" title="Each core, how busy now"></div>
       <div class="cm444-lines">${LINES.map(([id, l, t]) => `<div title="${t}"><b>${l}</b><span data-cm="${id}">--</span></div>`).join('')}</div>
-      <div class="cm444-head">SPREAD</div>
+      <div class="cm444-head" title="The Tap's work by module (one process for each job in a split Tap)">SPREAD</div>
       <div class="cm444-spread"></div>` });
 
 /**
@@ -97,6 +139,7 @@ export class ComputerModule {
   private timer = new ShownTimer(1000, () => void this.poll());
   private cells = new Map<string, HTMLElement>();
   private last: Computer | null = null;
+  private procs: Processes | null = null;
 
   /** Builds the element, watches it for the poll, and registers the API hover. Why: one call gives a module that is ready. */
   constructor() {
@@ -114,11 +157,16 @@ export class ComputerModule {
   /** Reads GET /api/computer and paints. Why: ShownTimer calls it each second while the module shows. */
   private async poll(): Promise<void> {
     let c: Computer | null = null;
-    try {
-      const r = await fetch(`${DAEMON}/api/computer`, { cache: 'no-store' });
-      if (r.ok) c = await r.json();
-    } catch { /* No Tap. */ }
+    let p: Processes | null = null;
+    const read = async <T>(path: string): Promise<T | null> => {
+      try {
+        const r = await fetch(`${DAEMON}${path}`, { cache: 'no-store' });
+        return r.ok ? ((await r.json()) as T) : null;
+      } catch { return null; /* No Tap. */ }
+    };
+    [c, p] = await Promise.all([read<Computer>('/api/computer'), read<Processes>('/api/processes')]);
     this.last = c;
+    this.procs = p?.mode === 'racks' ? p : null;
     this.paint(c);
   }
 
@@ -169,6 +217,25 @@ export class ComputerModule {
       bar.classList.toggle('hot', p >= 95);
       (cores.children[i] as HTMLElement).title = `core ${i}: ${p.toFixed(0)} %`;
     });
+    // A split Tap: the processes are the spread, and the Tap's lines are their sums.
+    const head = this.el.querySelector<HTMLElement>('.cm444-head')!;
+    if (this.procs) {
+      const pr = processRows(this.procs);
+      this.set('tap', `${pr.cpu.toFixed(0)} %`);
+      this.set('rss', `${(pr.rss_mb / 1024).toFixed(2)} GB`);
+      this.set('thr', `${pr.threads} · ${this.procs.racks.length + 1} PROCESSES`);
+      const ht = this.procs.roll?.running ? `ROLLING ${this.procs.roll.left + 1} LEFT` : 'PROCESSES';
+      if (head.textContent !== ht) head.textContent = ht;
+      const shown = pr.rows.slice(0, SPREAD);
+      const pmax = Math.max(100, ...shown.map((r) => r.cpu));
+      this.el.querySelector('.cm444-spread')!.innerHTML = shown.map((r) => {
+        const hot = r.down || r.cpu >= HOT;
+        return `<div class="cm444-row${hot ? ' hot' : ''}" title="${esc(r.title)}"><span>${esc(r.name.toUpperCase())}</span><i><b style="width:${(100 * r.cpu / pmax).toFixed(1)}%"></b></i><em>${r.down ? 'OFF' : r.cpu.toFixed(0)}</em></div>`;
+      }).join('');
+      this.graph(c.history?.points ?? []);
+      return;
+    }
+    if (head.textContent !== 'SPREAD') head.textContent = 'SPREAD';
     // The spread.
     const top = (c.spread ?? []).slice(0, SPREAD);
     const max = Math.max(100, ...top.map((g) => g.cpu));
