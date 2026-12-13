@@ -14,7 +14,7 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 | The screen | Five minutes: the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core), the Tap's memory (red) |
 | CORES | One bar for each core: how busy the core is now. The bar is red when the core is pinned (≥ 95 %). |
 | CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD | The machine and the Tap, now |
-| SPREAD | The Tap's work by module: its threads in groups by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core. A group is red when one thread holds most of a core (that work cannot spread). |
+| SPREAD | The Tap's work by module: its threads in groups by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core. A number after a separator is a copy (`http-33` is in `http`); a number after a letter is part of the name (`a566`, `rack-M464`). Each Tap thread starts with a name `<module>-<job>` (`wbs_common::spawn_named`, at most 15 bytes). A group is red when one thread holds most of a core (that work cannot spread). |
 | BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, or Tap memory that keeps growing over five minutes |
 
 The Tap writes each bottleneck to its log when it starts and when it clears (area `computer`). Thus the Logging rack
