@@ -1,7 +1,9 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /* CM444 COMPUTER (Computer.WBSps.ca/web/index.ts): the screen, the cores, the lines and the spread. */
 .cm444 { gap: 5px; }
-.cm444-alarm:empty { display: none; }
+.cm444-alarm:empty, .cm444-soft:empty { display: none; }
+/* DRAWING IN SOFTWARE is one line: the empty second line of setDotAlarm hides (#110). */
+.cm444-soft .dm-alarm-line + .dm-alarm-line { display: none; }
 .cm444-graph { width: 100%; height: 110px; background: #050607; border-radius: 3px; display: block; }
 .cm444-cores { display: flex; gap: 2px; height: 34px; align-items: stretch; background: #050607; padding: 3px; border-radius: 3px; }
 .cm444-cores i { flex: 1; position: relative; background: rgba(74, 222, 128, 0.08); }

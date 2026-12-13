@@ -16,6 +16,9 @@
  *   when one of its threads holds most of a core (that work cannot spread).
  * - The alarm: a bottleneck now, in the yellow blinking dot matrix. The Tap also writes each bottleneck to its log
  *   (Logging).
+ * - DRAWING IN SOFTWARE: one line of the same yellow dot matrix when the page has no GPU WebGL2 (hardwareGl() false:
+ *   Chrome with --disable-gpu or a blocklisted GPU draws with SwiftShader, and the screens cost 20–80 ms a frame);
+ *   nothing when the GPU draws (XTM.WBSps.ca#110, GPU audit 2.1). Set when the face is built, so it shows with the view.
  * - PROCESSES (a split Tap, WBS_PROCESSES=racks; during a rolling upgrade the head says ROLLING n LEFT): the SPREAD lists the Tap's processes in place of the thread groups,
  *   the busiest first: ward-beck-<name>, its share of a core, its PID (444nnn when the Tap could aim it), memory,
  *   threads and restarts in the tooltip. TAP CPU, TAP RAM and THREADS are the sums of all processes (user,
@@ -27,6 +30,7 @@
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { module } from '../../src/modules/wbs-module';
 import { setDotAlarm } from '../../src/views/xtm/lib/dot-name';
+import { hardwareGl } from '../../src/views/xtm/lib/gl-batch';
 import { registerApiHover } from '../../src/app/api-hover';
 import { tapBase } from '../../src/core/tap-base';
 
@@ -36,6 +40,8 @@ const DAEMON = tapBase();
 const SPREAD = 8;
 /** A thread at this share of a core (%) shows red. Why: the same limit as THREAD_HOT in the Tap. */
 const HOT = 85;
+/** The software-drawing line. Why: "DRAWING IN SOFTWARE" fits one dot-matrix line (#110). */
+const SOFT = 'DRAWING IN SOFTWARE: no GPU WebGL2, so the page draws with the CPU (start Chrome with the GPU on)';
 
 /** A headless page open this long (s) shows red. Why: a test page runs minutes; one open for an hour was forgotten (#102). */
 const STALE_S = 3600;
@@ -122,7 +128,7 @@ export function pagesLine(pages: Page[]): { text: string; title: string; stale: 
 /** Gives the HTML of the CM444 module. Why: ComputerModule builds its element from it. */
 export const computerFace = (): string =>
   module({ model: 'CM444', does: 'COMPUTER', cls: 'cm444', attrs: { 'data-rack-units': 2, style: '--rack-units:2' },
-    body: `<div class="cm444-alarm"></div>
+    body: `<div class="cm444-alarm"></div><div class="cm444-soft"></div>
       <canvas class="cm444-graph" width="300" height="110" title="Five minutes: the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core), the Tap's memory (red, its own scale)"></canvas>
       <div class="cm444-cores" title="Each core, how busy now"></div>
       <div class="cm444-lines">${LINES.map(([id, l, t]) => `<div title="${t}"><b>${l}</b><span data-cm="${id}">--</span></div>`).join('')}</div>
@@ -148,6 +154,7 @@ export class ComputerModule {
     this.el = t.content.firstElementChild as HTMLElement;
     this.el.querySelectorAll<HTMLElement>('[data-cm]').forEach((e) => this.cells.set(e.dataset.cm!, e));
     this.timer.watch(this.el);
+    if (!hardwareGl()) setDotAlarm(this.el.querySelector('.cm444-soft'), SOFT, SOFT.indexOf(':'));
     registerApiHover((e) => (this.el.contains(e) ? {
       module: 'CM444 COMPUTER', does: 'The computer the Tap runs on and how its load is spread', control: 'COMPUTER',
       value: this.last?.tap ? `${this.last.tap.cpu} % · ${this.last.tap.rss_mb} MB` : '--', range: '', method: 'GET', path: '/api/computer', read: '/api/computer',

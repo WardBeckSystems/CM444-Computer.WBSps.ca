@@ -37,6 +37,9 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
    PAGES line says `HEADLESS` and the oldest age. Close the headless Chrome: the page leaves the list.
 7. On a Windows and on a macOS Tap: `curl localhost:8467/api/computer` gives `seen: true`, a list of cores and named
    thread groups. On Windows, the LOAD line is hidden.
+8. Start Chrome with `--disable-gpu` and open DATA → ANALYZERS, the page with CM444: make sure that one line DRAWING IN
+   SOFTWARE blinks within 1 s. In a Chrome that draws on the GPU (chrome://gpu: WebGL2 hardware accelerated) no such
+   line shows.
 
 To check that the back ends compile on Linux: `cargo clippy -p wbs-computer --target x86_64-pc-windows-gnu` and
 `cargo clippy -p wbs-computer --target aarch64-apple-darwin`.
