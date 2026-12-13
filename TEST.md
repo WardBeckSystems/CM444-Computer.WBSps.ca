@@ -32,6 +32,11 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
    bottleneck `pipewire-rt` ("PipeWire not real-time: add the user to the pipewire group and log in again") within a
    minute of the Tap's start. Add the user to the group (`sudo usermod -aG pipewire $USER`), log in again, and make
    sure that `chrt` says SCHED_FIFO and that the bottleneck is gone.
+6. Linux, the Tap's own audio threads (Ward-Beck-Audio-Tap#34): `for t in /proc/$(pgrep -xo ward-beck-audio)/task/*; do
+   echo "$(cat $t/comm) $(awk '{print $41}' $t/stat)"; done | grep -E '^(router|coms|faders|stage|rack-|venue-)'`.
+   Policy 1 (FIFO, an `rtprio` limit) or 2 (RR, rtkit) on each: no `tap-rt` in `/api/computer`. Start a test Tap with
+   `WBS_RT=fifo` and no `rtprio` limit (or `WBS_RT=off`): policy 0, its log says `real-time refused: …` once, and
+   `/api/computer` lists `tap-rt` within 10 s.
 6. Open the XTM in a headless Chrome (`google-chrome --headless=new http://localhost:8467/`). Make sure that
    `curl -s localhost:8467/api/computer | jq .pages` lists it with `"headless": true` and its `open_s`, and that the
    PAGES line says `HEADLESS` and the oldest age. Close the headless Chrome: the page leaves the list.

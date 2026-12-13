@@ -25,6 +25,7 @@
 //! - hold.rs: the hold time of the bottleneck log (10 s in, 10 s out).
 //! - proc.rs: the Linux back end (the /proc counters).
 //! - pipewire.rs: Linux only, the check that PipeWire's data loop runs in real time (once a minute).
+//! - tap_rt.rs: Linux only, the check that the Tap's own 1 ms audio threads run in real time (`tap-rt`, each 10 s).
 //! - win.rs: the Windows back end.
 //! - mac.rs: the macOS back end.
 //! - none.rs: the back end for other systems (it cannot read).
@@ -36,6 +37,8 @@
 mod hold;
 #[cfg(target_os = "linux")]
 mod pipewire;
+#[cfg(target_os = "linux")]
+mod tap_rt;
 mod plugin;
 mod sampler;
 #[cfg(target_os = "linux")]

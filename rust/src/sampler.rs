@@ -46,6 +46,9 @@ pub(crate) struct Sampler {
     /// The PipeWire real-time check, read once a minute (pipewire.rs, Linux only).
     #[cfg(target_os = "linux")]
     pipewire: crate::pipewire::Check,
+    /// The Tap's own audio threads' real-time check, read each 10 s (tap_rt.rs, Linux only).
+    #[cfg(target_os = "linux")]
+    tap_rt: crate::tap_rt::Check,
 }
 
 impl Sampler {
@@ -59,6 +62,8 @@ impl Sampler {
             hold: Hold::default(),
             #[cfg(target_os = "linux")]
             pipewire: Default::default(),
+            #[cfg(target_os = "linux")]
+            tap_rt: Default::default(),
         }
     }
 
@@ -132,6 +137,11 @@ impl Sampler {
         #[cfg(target_os = "linux")]
         if self.pipewire.check(self.at) {
             now.push((crate::pipewire::KEY.into(), crate::pipewire::WHAT.into()));
+        }
+        // The Tap's own 1 ms threads without real time: they wait with the load and lose passes (Tap#34).
+        #[cfg(target_os = "linux")]
+        if let Some(line) = self.tap_rt.check(self.at) {
+            now.push((crate::tap_rt::KEY.into(), line));
         }
         // Memory that keeps growing: more than 1/8 up over the five minutes, and it does not come down.
         if self.rss.len() == HISTORY {
