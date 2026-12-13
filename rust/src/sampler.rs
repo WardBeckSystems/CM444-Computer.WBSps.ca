@@ -3,7 +3,8 @@
 //! the bottlenecks, and it writes them into the module's state.
 //!
 //! Why a separate file: this file holds the calculation and the bottleneck rules. lib.rs holds the state, the API and
-//! the start. proc.rs holds the reads of the counters. hold.rs holds the hold time of the bottleneck log.
+//! the start. proc.rs holds the reads of the counters. hold.rs holds the hold time of the bottleneck log. pipewire.rs
+//! (Linux) holds the read of the sound server's real time.
 //!
 //! Used by: lib.rs (`start` runs the sampler thread, the tests make one tick).
 
@@ -42,12 +43,23 @@ pub(crate) struct Sampler {
     rss: VecDeque<u64>,
     /// The bottlenecks of the last 10 s, for the log (hold.rs).
     hold: Hold,
+    /// The PipeWire real-time check, read once a minute (pipewire.rs, Linux only).
+    #[cfg(target_os = "linux")]
+    pipewire: crate::pipewire::Check,
 }
 
 impl Sampler {
     /// Makes a sampler with a first read of the counters. Why: the first tick needs a read to compare with.
     pub(crate) fn new() -> Self {
-        Self { at: Instant::now(), cores: cores(), threads: threads(), rss: VecDeque::new(), hold: Hold::default() }
+        Self {
+            at: Instant::now(),
+            cores: cores(),
+            threads: threads(),
+            rss: VecDeque::new(),
+            hold: Hold::default(),
+            #[cfg(target_os = "linux")]
+            pipewire: Default::default(),
+        }
     }
 
     /// Reads the counters, calculates the shares and the bottlenecks, logs each bottleneck that held 10 s or cleared
@@ -115,6 +127,11 @@ impl Sampler {
         }
         if swap_used > 256 * 1024 {
             now.push(("swap".into(), format!("{} MB swapped out: audio waits on the disk", swap_used / 1024)));
+        }
+        // The sound server without real time: its data loop waits with the load, and the user hears clicks (Tap#28).
+        #[cfg(target_os = "linux")]
+        if self.pipewire.check(self.at) {
+            now.push((crate::pipewire::KEY.into(), crate::pipewire::WHAT.into()));
         }
         // Memory that keeps growing: more than 1/8 up over the five minutes, and it does not come down.
         if self.rss.len() == HISTORY {

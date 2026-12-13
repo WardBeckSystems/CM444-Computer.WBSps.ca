@@ -15,7 +15,7 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 | CORES | One bar for each core: how busy the core is now. The bar is red when the core is pinned (≥ 95 %). |
 | CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD | The machine and the Tap, now |
 | SPREAD | The Tap's work by module: its threads in groups by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core. A number after a separator is a copy (`http-33` is in `http`); a number after a letter is part of the name (`a566`, `rack-M464`). Each Tap thread starts with a name `<module>-<job>` (`wbs_common::spawn_named`, at most 15 bytes). A group is red when one thread holds most of a core (that work cannot spread). |
-| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, or Tap memory that keeps growing over five minutes |
+| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, Tap memory that keeps growing over five minutes, or (Linux) PipeWire's data loop not real-time: "add the user to the pipewire group and log in again" (read once a minute) |
 
 The Tap writes a bottleneck to its log when it held 10 s, and its clearing when it was gone 10 s (area `computer`).
 Thus the Logging rack keeps a bottleneck that came and went, and a core that flaps each second gives two lines, not one
@@ -46,6 +46,7 @@ macOS Mach API. On other systems, `seen: false`.
 | `rust/src/lib.rs` | The state, `GET /api/computer`, the thread groups and the start |
 | `rust/src/sampler.rs` | The tick each second: the shares, the spread and the bottleneck rules |
 | `rust/src/hold.rs` | The hold time of the bottleneck log: 10 s in, 10 s out |
+| `rust/src/pipewire.rs` | Linux: once a minute, the scheduling policy of PipeWire's `pw-data-loop` (SCHED_OTHER = a bottleneck) |
 | `rust/src/proc.rs` | The Linux back end: the reads of the `/proc` counters |
 | `rust/src/win.rs` | The Windows back end: the same counters from the Windows API |
 | `rust/src/mac.rs` | The macOS back end: the same counters from the Mach and BSD API |

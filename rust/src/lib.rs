@@ -13,8 +13,9 @@
 //! - The spread: the Tap's threads in groups by name, one group for each module that runs them (`venue-hockey`,
 //!   `rx3-aoip`, `rack-M462` …). Numbered copies (`http-31`, `http-33`) are one group. Each group has a share of a core.
 //! - The bottlenecks: one thread that holds most of a core (its work cannot spread), a pinned core, a machine short of
-//!   memory, Tap memory that keeps growing. The log gets each bottleneck when it held 10 s, and its clearing when
-//!   it was gone 10 s (the Logging rack). Thus a bottleneck that came and went stays on record, and a flap does not
+//!   memory, Tap memory that keeps growing, and on Linux a PipeWire whose data loop does not run in real time (with
+//!   the fix: add the user to the `pipewire` group and log in again). The log gets each bottleneck when it held
+//!   10 s, and its clearing when it was gone 10 s (the Logging rack). Thus a bottleneck that came and went stays on record, and a flap does not
 //!   fill the log. The live list in the API does not wait.
 //!
 //! The history is five minutes (the analyzers' rule), one point each second.
@@ -23,6 +24,7 @@
 //! - sampler.rs: the tick each second, the shares and the bottleneck rules.
 //! - hold.rs: the hold time of the bottleneck log (10 s in, 10 s out).
 //! - proc.rs: the Linux back end (the /proc counters).
+//! - pipewire.rs: Linux only, the check that PipeWire's data loop runs in real time (once a minute).
 //! - win.rs: the Windows back end.
 //! - mac.rs: the macOS back end.
 //! - none.rs: the back end for other systems (it cannot read).
@@ -32,6 +34,8 @@
 //! - plugin.rs: the plugin that connects the crate to the Tap host.
 
 mod hold;
+#[cfg(target_os = "linux")]
+mod pipewire;
 mod plugin;
 mod sampler;
 #[cfg(target_os = "linux")]
@@ -234,5 +238,14 @@ mod tests {
         assert!(v["machine"]["cores"].as_array().is_some_and(|c| !c.is_empty()));
         assert!(v["tap"]["rss_mb"].as_u64().is_some());
         assert_eq!(v["history"]["points"].as_array().map(Vec::len), Some(1));
+        // A PipeWire without real time is a bottleneck (Ward-Beck-Audio-Tap#28). In this test, not its own: the one
+        // state holds one tick. What this machine's PipeWire runs decides it: SCHED_OTHER → listed, FIFO / RR (or no
+        // PipeWire) → not.
+        #[cfg(target_os = "linux")]
+        {
+            let expect = pipewire::Check::default().check(std::time::Instant::now());
+            let listed = v["bottlenecks"].as_array().is_some_and(|b| b.iter().any(|x| x["key"] == pipewire::KEY));
+            assert_eq!(listed, expect);
+        }
     }
 }
