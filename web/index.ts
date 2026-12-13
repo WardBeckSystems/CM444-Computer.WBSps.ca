@@ -8,7 +8,10 @@
  * - The screen: five minutes of the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core) and the Tap's
  *   memory (red).
  * - CORES: one bar for each core. The bar shows how busy the core is now.
- * - The lines: CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD.
+ * - The lines: CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD · PAGES.
+ * - PAGES: the pages connected to the Tap, how many are headless, and how long the oldest is open ("3 · 2 HEADLESS ·
+ *   7 H"). The tooltip lists each page: its origin, headless or not, how long open, its streams. Red when a headless
+ *   page is open 1 h or more: a test left it running (XTM.WBSps.ca#102). No IP addresses.
  * - SPREAD: the Tap's work by module (its threads by name), each a share of a core, the busiest first. A group is red
  *   when one of its threads holds most of a core (that work cannot spread).
  * - The alarm: a bottleneck now, in the yellow blinking dot matrix. The Tap also writes each bottleneck to its log
@@ -25,11 +28,16 @@ import { tapBase } from '../../src/core/tap-base';
 
 /** The Tap's address. Why: the face polls the Tap's API. */
 const DAEMON = tapBase();
-/** The number of SPREAD rows. Why: the rows must fit the face's height. */
-const SPREAD = 9;
+/** The number of SPREAD rows. Why: the rows must fit the face's height; 8, not 9, since the PAGES line takes one row (#102). */
+const SPREAD = 8;
 /** A thread at this share of a core (%) shows red. Why: the same limit as THREAD_HOT in the Tap. */
 const HOT = 85;
 
+/** A headless page open this long (s) shows red. Why: a test page runs minutes; one open for an hour was forgotten (#102). */
+const STALE_S = 3600;
+
+/** One page connected to the Tap, as GET /api/computer gives it (Tap host/src/pages.rs). Why: the type of the reply. */
+interface Page { origin: string; headless: boolean; open_s: number; since: string; streams: Record<string, number> }
 /** One SPREAD group, as GET /api/computer gives it. Why: the type of the reply. */
 interface Group { name: string; cpu: number; threads: number; hottest: number; hottest_name: string }
 /** The reply of GET /api/computer. Why: the type of the reply. */
@@ -40,6 +48,8 @@ interface Computer {
   spread?: Group[];
   bottlenecks?: { key: string; what: string }[];
   history?: { points: [number, number, number][] };
+  /** Absent from a Tap older than #102: the PAGES line then hides. */
+  pages?: Page[];
 }
 
 /** Escapes text for HTML. Why: thread names go into innerHTML. */
@@ -52,7 +62,20 @@ const LINES: [string, string, string][] = [
   ['rss', 'TAP RAM', 'The Tap’s own memory (resident)'],
   ['thr', 'THREADS', 'The Tap’s threads, and the modules they make up'],
   ['load', 'LOAD', 'The load average: 1, 5 and 15 minutes'],
+  ['pages', 'PAGES', 'The pages connected to the Tap: how many, how many headless, how long the oldest is open'],
 ];
+
+/** Gives a time in plain words: "40 S", "12 MIN", "7 H". Why: the PAGES line and its tooltip say how long a page is open. */
+const age = (s: number): string => (s < 60 ? `${s} S` : s < 3600 ? `${Math.floor(s / 60)} MIN` : `${Math.floor(s / 3600)} H`);
+
+/** Gives the PAGES line, its tooltip and whether it is red. Why: `paint` writes the line from it each second. */
+export function pagesLine(pages: Page[]): { text: string; title: string; stale: boolean } {
+  const headless = pages.filter((p) => p.headless);
+  const oldest = Math.max(0, ...pages.map((p) => p.open_s));
+  const text = pages.length ? `${pages.length}${headless.length ? ` · ${headless.length} HEADLESS` : ''} · ${age(oldest)}` : 'NONE';
+  const title = pages.map((p) => `${p.origin}${p.headless ? ' (headless)' : ''}: open ${age(p.open_s).toLowerCase()}, since ${p.since}; ${Object.entries(p.streams).map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(', ')}`).join('\n');
+  return { text, title: title || 'No page holds a stream to the Tap', stale: headless.some((p) => p.open_s >= STALE_S) };
+}
 
 /** Gives the HTML of the CM444 module. Why: ComputerModule builds its element from it. */
 export const computerFace = (): string =>
@@ -127,6 +150,15 @@ export class ComputerModule {
     // Windows has no load average: the Tap gives an empty list, and the LOAD line hides.
     const loadRow = this.cells.get('load')?.parentElement;
     if (loadRow) loadRow.hidden = m.load.length === 0;
+    // The pages: an older Tap gives none, and the PAGES line hides.
+    const pagesCell = this.cells.get('pages');
+    if (pagesCell) {
+      pagesCell.parentElement!.hidden = !c.pages;
+      const pl = pagesLine(c.pages ?? []);
+      this.set('pages', pl.text);
+      pagesCell.parentElement!.title = pl.title;
+      pagesCell.classList.toggle('hot', pl.stale);
+    }
     // The cores.
     const cores = this.el.querySelector<HTMLElement>('.cm444-cores')!;
     if (cores.childElementCount !== m.cores.length) cores.innerHTML = m.cores.map((_, i) => `<i title="core ${i}"><b></b></i>`).join('');

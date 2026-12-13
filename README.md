@@ -14,6 +14,7 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 | The screen | Five minutes: the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core), the Tap's memory (red) |
 | CORES | One bar for each core: how busy the core is now. The bar is red when the core is pinned (≥ 95 %). |
 | CPU · TAP CPU · RAM · TAP RAM · THREADS · LOAD | The machine and the Tap, now |
+| PAGES | The pages connected to the Tap: how many, how many headless, how long the oldest is open (`3 · 2 HEADLESS · 7 H`). The tooltip lists each page: its origin, headless or not, how long open and since when, its streams (`flow`, `meters`, `ingest`, `egress`). Red when a headless page is open 1 h or more: a test left it running. No IP addresses. |
 | SPREAD | The Tap's work by module: its threads in groups by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core. A number after a separator is a copy (`http-33` is in `http`); a number after a letter is part of the name (`a566`, `rack-M464`). Each Tap thread starts with a name `<module>-<job>` (`wbs_common::spawn_named`, at most 15 bytes). A group is red when one thread holds most of a core (that work cannot spread). |
 | BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, Tap memory that keeps growing over five minutes, or (Linux) PipeWire's data loop not real-time: "add the user to the pipewire group and log in again" (read once a minute) |
 
@@ -38,6 +39,7 @@ macOS Mach API. On other systems, `seen: false`.
 | `spread[]` | `name`, `cpu`, `threads`, `hottest`, `hottest_name` |
 | `bottlenecks[]` | `key`, `what` |
 | `history` | Five minutes, one point each second: `machine_cpu`, `tap_cpu`, `tap_rss_mb` |
+| `pages[]` | The pages with a stream open to the Tap, the oldest first: `origin` (no IP address), `headless`, `open_s`, `since`, `streams` (open streams by kind). The Tap host adds it (`host/src/pages.rs`), not this crate: the host is the process that the pages connect to. A page is one tab: the XTM sends `page=<id>` on its flow and its meter stream. |
 
 ## Files
 

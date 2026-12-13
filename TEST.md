@@ -28,8 +28,10 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
    bottleneck `pipewire-rt` ("PipeWire not real-time: add the user to the pipewire group and log in again") within a
    minute of the Tap's start. Add the user to the group (`sudo usermod -aG pipewire $USER`), log in again, and make
    sure that `chrt` says SCHED_FIFO and that the bottleneck is gone.
-
-6. On a Windows and on a macOS Tap: `curl localhost:8467/api/computer` gives `seen: true`, a list of cores and named
+6. Open the XTM in a headless Chrome (`google-chrome --headless=new http://localhost:8467/`). Make sure that
+   `curl -s localhost:8467/api/computer | jq .pages` lists it with `"headless": true` and its `open_s`, and that the
+   PAGES line says `HEADLESS` and the oldest age. Close the headless Chrome: the page leaves the list.
+7. On a Windows and on a macOS Tap: `curl localhost:8467/api/computer` gives `seen: true`, a list of cores and named
    thread groups. On Windows, the LOAD line is hidden.
 
 To check that the back ends compile on Linux: `cargo clippy -p wbs-computer --target x86_64-pc-windows-gnu` and
