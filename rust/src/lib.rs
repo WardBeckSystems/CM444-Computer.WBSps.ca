@@ -26,6 +26,8 @@
 //! - proc.rs: the Linux back end (the /proc counters).
 //! - pipewire.rs: Linux only, the check that PipeWire's data loop runs in real time (once a minute).
 //! - tap_rt.rs: Linux only, the check that the Tap's own 1 ms audio threads run in real time (`tap-rt`, each 10 s).
+//! - idle.rs: Linux only, the fault "running, nothing routed" (`idle-load`, each 10 s): the Tap over 20 % of a core
+//!   while the ROUTER has no route (Ward-Beck-Audio-Tap#38).
 //! - win.rs: the Windows back end.
 //! - mac.rs: the macOS back end.
 //! - none.rs: the back end for other systems (it cannot read).
@@ -39,6 +41,8 @@ mod hold;
 mod pipewire;
 #[cfg(target_os = "linux")]
 mod tap_rt;
+#[cfg(target_os = "linux")]
+mod idle;
 mod plugin;
 mod sampler;
 #[cfg(target_os = "linux")]

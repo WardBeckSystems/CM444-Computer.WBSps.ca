@@ -67,6 +67,8 @@ export interface Proc {
   name: string; exe?: string; pid: number | null; pid_slot?: number | null; up: boolean; restarts?: number;
   last_exit?: string | null; plugins?: string[]; worker?: { kind: string; n: number } | null;
   version?: string; binary?: number; rolling?: boolean;
+  /** A lazy worker that nobody wanted yet: no process by design (Tap host/racks.toml `lazy`, Tap#38). */
+  asleep?: boolean;
   stats?: { cpu_pct: number | null; rss_kb: number | null; threads: number | null } | null;
 }
 /** The reply of GET /api/processes. Why: the type of the reply. */
@@ -86,7 +88,8 @@ export interface ProcRow { name: string; cpu: number; title: string; down: boole
 export function processRows(p: Processes): { rows: ProcRow[]; cpu: number; rss_mb: number; threads: number } {
   const sup = p.supervisor;
   let cpu = sup?.cpu_pct ?? 0, rss = (sup?.rss_kb ?? 0) / 1024, threads = sup?.threads ?? 0;
-  const rows = p.racks.map((r) => {
+  // An asleep process (a lazy one nobody wanted yet) is not a row: it has no process, and it is not down.
+  const rows = p.racks.filter((r) => !r.asleep).map((r) => {
     const s = r.stats;
     cpu += s?.cpu_pct ?? 0;
     rss += (s?.rss_kb ?? 0) / 1024;

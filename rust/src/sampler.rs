@@ -49,6 +49,9 @@ pub(crate) struct Sampler {
     /// The Tap's own audio threads' real-time check, read each 10 s (tap_rt.rs, Linux only).
     #[cfg(target_os = "linux")]
     tap_rt: crate::tap_rt::Check,
+    /// The "running, nothing routed" check, read each 10 s (idle.rs, Linux only).
+    #[cfg(target_os = "linux")]
+    idle: crate::idle::Check,
 }
 
 impl Sampler {
@@ -64,6 +67,8 @@ impl Sampler {
             pipewire: Default::default(),
             #[cfg(target_os = "linux")]
             tap_rt: Default::default(),
+            #[cfg(target_os = "linux")]
+            idle: Default::default(),
         }
     }
 
@@ -142,6 +147,11 @@ impl Sampler {
         #[cfg(target_os = "linux")]
         if let Some(line) = self.tap_rt.check(self.at) {
             now.push((crate::tap_rt::KEY.into(), line));
+        }
+        // The Tap busy with nothing routed: modules, places or endpoints that work with no sound (Tap#38).
+        #[cfg(target_os = "linux")]
+        if let Some(line) = self.idle.check(self.at) {
+            now.push((crate::idle::KEY.into(), line));
         }
         // Memory that keeps growing: more than 1/8 up over the five minutes, and it does not come down.
         if self.rss.len() == HISTORY {

@@ -12,7 +12,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 
 | Check | What it checks |
 |---|---|
-| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. |
+| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. The "running, nothing routed" fault: no ROUTER output with an input, the line names the busiest processes. |
 | The XTM, headless, on DATA | One `.cm444` module |
 | `GET /api/computer` (only when the Tap answers) | The key `seen` |
 
@@ -23,8 +23,11 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 2. Run `stress-ng --cpu 1` (or a busy loop) to pin a core. Make sure that its bar goes red, BOTTLENECK blinks, and the
    Tap's log says `bottleneck: core n pinned` after 10 s.
 3. Stop the load. Make sure that the log says `bottleneck cleared` after 10 s.
-4. Make sure that the screen draws five minutes, not more.
-5. A split Tap (`WBS_PROCESSES=racks`): make sure that the head says PROCESSES, that the rows are the busiest
+4. With no route on the ROUTER, make the Tap busy (for example the same busy loop inside a module, or an older Tap
+   build): when the Tap takes 20 % of a core or more for 10 s, the bottleneck says `running, nothing routed: the Tap
+   takes n % of a core with no route (most: …)`. Route one input: the line goes (Ward-Beck-Audio-Tap#38).
+5. Make sure that the screen draws five minutes, not more.
+6. A split Tap (`WBS_PROCESSES=racks`): make sure that the head says PROCESSES, that the rows are the busiest
    processes (TURRET-3, ENGINE, …), and that the tooltip of a row gives ward-beck-<name>, its PID (444nnn when the
    binary has cap_checkpoint_restore), memory, threads and restarts. `kill -9` one turret process: make sure that its
    restarts count goes up in the tooltip. TAP CPU, TAP RAM and THREADS are the sums of all processes.

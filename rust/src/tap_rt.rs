@@ -43,8 +43,9 @@ pub(crate) fn what(not_rt: &[String], total: usize) -> String {
     )
 }
 
-/// The processes of the Tap: this one, and its siblings when the parent is the Tap's supervisor.
-fn tap_pids() -> Vec<String> {
+/// The processes of the Tap: this one, and its siblings when the parent is the Tap's supervisor. Why: the real-time
+/// check and the idle check (idle.rs) look at every process of a split Tap.
+pub(crate) fn tap_pids() -> Vec<String> {
     let me = std::process::id().to_string();
     let mut out = vec![me.clone()];
     let ppid = std::fs::read_to_string("/proc/self/stat").ok().and_then(|s| s.rsplit_once(')').and_then(|(_, r)| r.split_whitespace().nth(1).map(str::to_string)));
