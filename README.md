@@ -21,7 +21,7 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 | DRAWING IN SOFTWARE | Yellow, blinking, one line: the page has no GPU WebGL2 (Chrome with `--disable-gpu`, or a blocklisted GPU, draws with SwiftShader and the screens cost 20–80 ms a frame). Nothing when the GPU draws. Read once, when the face is built (XTM.WBSps.ca#110). |
 
 The Tap writes a bottleneck to its log when it held 10 s, and its clearing when it was gone 10 s (area `computer`).
-Thus the Logging rack keeps a bottleneck that came and went, and a core that flaps each second gives two lines, not one
+Thus the Logging bucket keeps a bottleneck that came and went, and a core that flaps each second gives two lines, not one
 each second. BOTTLENECK and `bottlenecks[]` do not wait: they show each second.
 
 Without the Tap, the module shows **NO TAP**. When the Tap cannot read the counters, it shows **CANNOT SEE**.
