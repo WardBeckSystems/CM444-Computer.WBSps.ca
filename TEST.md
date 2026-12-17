@@ -12,7 +12,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 
 | Check | What it checks |
 |---|---|
-| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. The "running, nothing routed" fault: no ROUTER output with an input, the line names the busiest processes. |
+| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. A hot thread and memory that grows 20 % in five minutes, in a split Tap (the process is named) and in one process. The "running, nothing routed" fault: no ROUTER output with an input, the line names the busiest processes. |
 | The XTM, headless, on DATA | One `.cm444` module |
 | `GET /api/computer` (only when the Tap answers) | The key `seen` |
 
@@ -48,6 +48,10 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 8. Start Chrome with `--disable-gpu` and open DATA → ANALYZERS, the page with CM444: make sure that one line DRAWING IN
    SOFTWARE blinks within 1 s. In a Chrome that draws on the GPU (chrome://gpu: WebGL2 hardware accelerated) no such
    line shows.
+
+To measure the module's own CPU on a split Tap that runs (it must stay under 2 % of a core; it only reads `/proc`), in
+the Tap's repo: `WBS_TEST_SUPERVISOR=$(pgrep -xo wb-supervisor) cargo test -p wbs-computer -- --ignored --nocapture`.
+It also prints the sums and the bottlenecks. `WBS_TEST_SECONDS=305` is long enough to see memory that grows.
 
 To check that the back ends compile on Linux: `cargo clippy -p wbs-computer --target x86_64-pc-windows-gnu` and
 `cargo clippy -p wbs-computer --target aarch64-apple-darwin`.

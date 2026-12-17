@@ -12,7 +12,7 @@
 //!
 //! Used by: lib.rs (as `os`), sampler.rs.
 
-use crate::Mem;
+use crate::{Mem, Proc};
 use libc::{c_int, c_void, mach_msg_type_number_t};
 use std::collections::HashMap;
 
@@ -104,7 +104,7 @@ pub(crate) fn mem() -> Mem {
 }
 
 /// Gives the Tap's resident memory in kB. Why: the TAP RAM line and the "memory still growing" bottleneck.
-pub(crate) fn rss_kb() -> u64 {
+fn rss_kb() -> u64 {
     // SAFETY: mach_task_basic_info is plain data; count is its size in integers, as the call needs.
     unsafe {
         let mut i: libc::mach_task_basic_info = std::mem::zeroed();
@@ -116,10 +116,16 @@ pub(crate) fn rss_kb() -> u64 {
     }
 }
 
+/// Gives the counters of the Tap's one process. Why: the same function as the Linux back end. The sampler gets the CPU
+/// and the number of threads from `threads`.
+pub(crate) fn process(_pid: &str) -> Option<Proc> {
+    Some(Proc { name: crate::unnamed(), ticks: None, threads: 0, rss_kb: rss_kb() })
+}
+
 /// Gives the Tap's threads: id → (name, ticks of 1/100 s).
 ///
 /// Why: the SPREAD groups the Tap's threads by name, and the sampler needs the ticks of each thread.
-pub(crate) fn threads() -> HashMap<u64, (String, u64)> {
+pub(crate) fn threads(_pid: &str) -> HashMap<u64, (String, u64)> {
     let mut out = HashMap::new();
     let mut list: libc::thread_act_array_t = std::ptr::null_mut();
     let mut n: mach_msg_type_number_t = 0;
