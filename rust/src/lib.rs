@@ -9,11 +9,11 @@
 //! systems, the module says that it cannot see. It gives:
 //! - The machine: the busy share of each core, the memory used and the total, the swap, the load average (not on
 //!   Windows: Windows has no load average).
-//! - The Tap: its CPU (100 % = one core), its resident memory, its threads.
+//! - The Tap: its CPU (100 % = one core), its resident memory, its threads: the sums of all its processes.
 //! - The spread: the Tap's threads in groups by name, one group for each module that runs them (`venue-hockey`,
 //!   `rx3-aoip`, `rack-M462` …). Numbered copies (`http-31`, `http-33`) are one group. Each group has a share of a core.
 //! - The bottlenecks: one thread that holds most of a core (its work cannot spread), a pinned core, a machine short of
-//!   memory, Tap memory that keeps growing, and on Linux a PipeWire whose data loop does not run in real time (with
+//!   memory, a Tap process whose memory keeps growing, and on Linux a PipeWire whose data loop does not run in real time (with
 //!   the fix: add the user to the `pipewire` group and log in again). The log gets each bottleneck when it held
 //!   10 s, and its clearing when it was gone 10 s (the Logging rack). Thus a bottleneck that came and went stays on record, and a flap does not
 //!   fill the log. The live list in the API does not wait.
@@ -32,7 +32,7 @@
 //! - mac.rs: the macOS back end.
 //! - none.rs: the back end for other systems (it cannot read).
 //!
-//! Each back end gives the same functions: `readable`, `cores`, `mem`, `rss_kb`, `threads`, `load`. The module `os` is
+//! Each back end gives the same functions: `readable`, `cores`, `mem`, `process`, `threads`, `load`. The module `os` is
 //! the back end of the system that the crate builds for.
 //! - plugin.rs: the plugin that connects the crate to the Tap host.
 
@@ -90,6 +90,18 @@ pub(crate) struct Mem {
     pub avail_kb: u64,
     /// The swap in use. `None` when the system does not give it (Windows).
     pub swap_used_kb: Option<u64>,
+}
+
+/// The counters of one process of the Tap, as each back end gives them.
+///
+/// Why: a split Tap has a process for each module, and the module must watch each of them (Ward-Beck-Audio-Tap#61).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Proc {
+    pub name: String,
+    /// The CPU time in 1/100 s. `None`: the sampler adds the shares of the threads (Windows, macOS).
+    pub ticks: Option<u64>,
+    pub threads: usize,
+    pub rss_kb: u64,
 }
 
 /// Gives the name of a thread that has no name: the program's name, cut to 15 bytes.
@@ -207,9 +219,10 @@ mod tests {
         assert!(!os::cores().is_empty());
         let m = os::mem();
         assert!(m.total_kb > 0 && m.avail_kb <= m.total_kb);
-        assert!(os::rss_kb() > 0);
+        let me = std::process::id().to_string();
+        assert!(os::process(&me).is_some_and(|p| p.rss_kb > 0));
         // This thread has a name: the test harness names each test thread by its test.
-        let th = os::threads();
+        let th = os::threads(&me);
         assert!(th.values().any(|(n, _)| !n.is_empty()));
         if cfg!(any(target_os = "linux", target_os = "macos")) {
             assert!(os::load().is_some());
@@ -229,7 +242,7 @@ mod tests {
             .unwrap();
         // The new thread sets its own name when it starts: wait until it runs.
         up_rx.recv().ok();
-        let found = os::threads().values().any(|(n, _)| n == "cm444-probe");
+        let found = os::threads(&std::process::id().to_string()).values().any(|(n, _)| n == "cm444-probe");
         tx.send(()).ok();
         h.join().ok();
         assert!(found);

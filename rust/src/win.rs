@@ -12,7 +12,7 @@
 //!
 //! Used by: lib.rs (as `os`), sampler.rs.
 
-use crate::Mem;
+use crate::{Mem, Proc};
 use std::collections::HashMap;
 use windows_sys::Wdk::System::SystemInformation::{NtQuerySystemInformation, SystemProcessorPerformanceInformation};
 use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, FILETIME, HANDLE, INVALID_HANDLE_VALUE};
@@ -75,7 +75,7 @@ pub(crate) fn mem() -> Mem {
 }
 
 /// Gives the Tap's working set in kB. Why: the TAP RAM line and the "memory still growing" bottleneck.
-pub(crate) fn rss_kb() -> u64 {
+fn rss_kb() -> u64 {
     // SAFETY: the pseudo handle of this process needs no close; cb is the size of the struct.
     unsafe {
         let mut c: PROCESS_MEMORY_COUNTERS = std::mem::zeroed();
@@ -105,10 +105,16 @@ unsafe fn name_of(h: HANDLE) -> String {
     s
 }
 
+/// Gives the counters of the Tap's one process. Why: the same function as the Linux back end. The sampler gets the CPU
+/// and the number of threads from `threads`.
+pub(crate) fn process(_pid: &str) -> Option<Proc> {
+    Some(Proc { name: crate::unnamed(), ticks: None, threads: 0, rss_kb: rss_kb() })
+}
+
 /// Gives the Tap's threads: id → (name, ticks of 1/100 s).
 ///
 /// Why: the SPREAD groups the Tap's threads by name, and the sampler needs the ticks of each thread.
-pub(crate) fn threads() -> HashMap<u64, (String, u64)> {
+pub(crate) fn threads(_pid: &str) -> HashMap<u64, (String, u64)> {
     let mut out = HashMap::new();
     // SAFETY: each handle that opens is closed; dwSize is set before Thread32First, as the API needs.
     unsafe {

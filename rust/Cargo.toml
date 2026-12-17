@@ -23,6 +23,10 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_WindowsProgramming",
 ] }
 
+# Linux back end (proc.rs): the page size, to give a process's pages in kB.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+
 # macOS back end (mac.rs): the Mach and BSD calls.
 [target.'cfg(target_os = "macos")'.dependencies]
 libc.workspace = true

@@ -17,7 +17,7 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 | PAGES | The pages connected to the Tap: how many, how many headless, how long the oldest is open (`3 · 2 HEADLESS · 7 H`). The tooltip lists each page: its origin, headless or not, how long open and since when, its streams (`flow`, `meters`, `ingest`, `egress`). Red when a headless page is open 1 h or more: a test left it running. No IP addresses. |
 | SPREAD | The Tap's work by module: its threads in groups by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core. A number after a separator is a copy (`http-33` is in `http`); a number after a letter is part of the name (`a566`, `rack-M464`). Each Tap thread starts with a name `<module>-<job>` (`wbs_common::spawn_named`, at most 15 bytes). A group is red when one thread holds most of a core (that work cannot spread). |
 | PROCESSES | In a split Tap (`WBS_PROCESSES=racks`), the SPREAD lists the Tap's processes (GET /api/processes): one row for each, the busiest first, a stopped one red (OFF). The tooltip gives `ward-beck-<name>`, its PID (444nnn when the binary has cap_checkpoint_restore), memory, threads, restarts and its plugins or worker. TAP CPU, TAP RAM and THREADS are the sums of all processes. Why: user, 2026-12-13: "Each turret and each panel and each NMOS and each control should be a process there", "all names". |
-| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, Tap memory that keeps growing over five minutes, (Linux) PipeWire's data loop not real-time: "add the user to the pipewire group and log in again" (read once a minute), or (Linux) the Tap's own 1 ms audio threads not real-time (`tap-rt`, read each 10 s): "Tap audio not real-time (2 of 9 threads: coms, router): add the user to the pipewire group (or give @audio rtprio) and log in again". The threads ask real time themselves (`wbs_common::rt::promote`, Ward-Beck-Audio-Tap#34); the check reads their policy in `/proc` (this process and, in a split Tap, its sibling processes), so it also sees a thread that dropped back at the runaway limit. |
+| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, a Tap process whose memory keeps growing over five minutes (in a split Tap, a hot thread and growing memory name their process: `router of wb-router holds 91 % of a core`), (Linux) PipeWire's data loop not real-time: "add the user to the pipewire group and log in again" (read once a minute), or (Linux) the Tap's own 1 ms audio threads not real-time (`tap-rt`, read each 10 s): "Tap audio not real-time (2 of 9 threads: coms, router): add the user to the pipewire group (or give @audio rtprio) and log in again". The threads ask real time themselves (`wbs_common::rt::promote`, Ward-Beck-Audio-Tap#34); the check reads their policy in `/proc` (this process or, in a split Tap, the supervisor and each of its processes), so it also sees a thread that dropped back at the runaway limit. |
 | DRAWING IN SOFTWARE | Yellow, blinking, one line: the page has no GPU WebGL2 (Chrome with `--disable-gpu`, or a blocklisted GPU, draws with SwiftShader and the screens cost 20–80 ms a frame). Nothing when the GPU draws. Read once, when the face is built (XTM.WBSps.ca#110). |
 
 The Tap writes a bottleneck to its log when it held 10 s, and its clearing when it was gone 10 s (area `computer`).
@@ -37,11 +37,15 @@ macOS Mach API. On other systems, `seen: false`.
 |---|---|
 | `seen` | `true` when the counters are readable; else `false` and `why` |
 | `machine` | `cpu`, `cores[]`, `load` (empty on Windows), `mem_total_mb`, `mem_used_mb`, `mem_pct`, `swap_used_mb` (`null` on Windows) |
-| `tap` | `cpu`, `rss_mb`, `threads`, `groups` |
+| `tap` | `cpu`, `rss_mb`, `threads`: the sums of all the processes of the Tap; `groups` |
 | `spread[]` | `name`, `cpu`, `threads`, `hottest`, `hottest_name` |
 | `bottlenecks[]` | `key`, `what` |
 | `history` | Five minutes, one point each second: `machine_cpu`, `tap_cpu`, `tap_rss_mb` |
 | `pages[]` | The pages with a stream open to the Tap, the oldest first: `origin` (no IP address), `headless`, `open_s`, `since`, `streams` (open streams by kind). The Tap host adds it (`host/src/pages.rs`), not this crate: the host is the process that the pages connect to. A page is one tab: the XTM sends `page=<id>` on its flow and its meter stream. |
+
+The module watches every process of a split Tap (Linux) for less than 2 % of a core: each second one read for each
+process, and the threads of a fifth of the processes. Thus `spread[]` is the mean of the last five seconds there. A
+process that is busy enough to have a hot thread has its threads read each second.
 
 ## Files
 

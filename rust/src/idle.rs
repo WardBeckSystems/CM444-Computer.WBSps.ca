@@ -7,13 +7,13 @@
 //! whole Tap stays under 20 % of one core. The line names the busiest processes (a split Tap) so that the one that
 //! still works is found.
 //!
-//! How: each 10 s it adds the CPU ticks of every process of the Tap (this one, and its siblings when the parent is the
-//! supervisor: tap_rt.rs `tap_pids`) and compares with the read before. Only when that is 20 % or more does it ask
+//! How: each 10 s it adds the CPU ticks of every process of the Tap (one, or the supervisor and its
+//! children: tap_rt.rs `tap_pids`) and compares with the read before. Only when that is 20 % or more does it ask
 //! GET /api/router (through the supervisor in a split Tap) whether any output has an input.
 //!
 //! Used by: sampler.rs (one `check` each tick).
 
-use crate::proc::ticks;
+use crate::proc::process;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -44,16 +44,9 @@ fn router() -> serde_json::Value {
     wbs_plugin::route_get("/api/router", "").and_then(|r| wbs_plugin::params::reply_value(&r)).unwrap_or_default()
 }
 
-/// Gives (pid → (name, ticks)) of each process of the Tap. Why: the CPU of a process is the change of its ticks.
-fn read() -> HashMap<String, (String, u64)> {
-    crate::tap_rt::tap_pids()
-        .into_iter()
-        .filter_map(|pid| {
-            let t = ticks(&std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?;
-            let name = std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default().trim().to_string();
-            Some((pid, (name, t)))
-        })
-        .collect()
+/// Gives (pid → (name, ticks)) of the processes `pids`. Why: the CPU of a process is the change of its ticks.
+fn read(pids: &[String]) -> HashMap<String, (String, u64)> {
+    pids.iter().filter_map(|pid| process(pid).and_then(|p| Some((pid.clone(), (p.name, p.ticks?))))).collect()
 }
 
 /// The last read, its time and the answer. Why: the sampler asks each second; the read runs each 10 s.
@@ -67,17 +60,17 @@ pub(crate) struct Check {
 impl Check {
     /// Gives the fault line when the Tap uses LIMIT or more of a core with nothing routed; None otherwise, or before
     /// the second read.
-    pub(crate) fn check(&mut self, now: Instant) -> Option<String> {
+    pub(crate) fn check(&mut self, now: Instant, pids: &[String]) -> Option<String> {
         if self.at.is_some_and(|a| now.duration_since(a) < EVERY) {
             return self.line.clone();
         }
-        self.tick(now)
+        self.tick(now, pids)
     }
 
     /// Reads the ticks again and decides. Why: `check` calls it each EVERY.
-    fn tick(&mut self, now: Instant) -> Option<String> {
+    fn tick(&mut self, now: Instant, pids: &[String]) -> Option<String> {
         let dt = self.at.map(|a| now.duration_since(a).as_secs_f64()).unwrap_or(0.0);
-        let cur = read();
+        let cur = read(pids);
         let mut per: Vec<(String, f64)> = cur
             .iter()
             .filter_map(|(pid, (name, t))| {
@@ -123,8 +116,8 @@ mod tests {
     #[test]
     fn the_first_read_says_nothing() {
         // One read gives no share yet; this test process is far under the limit anyway.
-        let mut c = Check::default();
-        assert_eq!(c.check(Instant::now()), None);
-        assert_eq!(c.check(Instant::now()), None, "within 10 s: the same answer, no new read");
+        let (mut c, pids) = (Check::default(), crate::tap_rt::tap_pids());
+        assert_eq!(c.check(Instant::now(), &pids), None);
+        assert_eq!(c.check(Instant::now(), &pids), None, "within 10 s: the same answer, no new read");
     }
 }
