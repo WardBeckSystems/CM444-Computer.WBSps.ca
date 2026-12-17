@@ -1,5 +1,11 @@
 # CM444 COMPUTER
 
+<!-- made:top -->
+| Module | What it does | Live module | Archive document | Core code |
+|---|---|---|---|---|
+| **CM444 Computer** | THE TAP'S COMPUTER AND ITS LOAD | [#data-3](https://xtm.wbsps.ca/#data-3) | new module | [wbs-computer](https://github.com/WardBeckSystems/Computer.WBSps.ca/tree/main/rust/src) |
+<!-- /made:top -->
+
 CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how the Tap's load is spread.
 
 - The XTM shows it in **DATA → ANALYZERS**, after NIELSEN.
@@ -7,7 +13,37 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 - The user asked for it (user, 2026-12-12: "a computer module that is really a computer and process diagnosis. how is
   the dsp load spread … cpu usage … ram usage … bottle necks … could also be with the logging").
 
+## Front
+
+<!-- made:front -->
+<img src="docs/front.png" alt="The front of the CM444 Computer" height="560">
+<!-- /made:front -->
+
+## In its bucket
+
+<!-- made:bucket -->
+<img src="docs/bucket.png" alt="The whole bucket: DATA in the XTM" width="100%">
+<!-- /made:bucket -->
+
+## Its board
+
+<!-- made:board -->
+Hold the model number CM444 for 0.6 s: the board opens.
+
+<img src="docs/pcb.png" alt="The board: IN, GUIDE, CIRCUIT, SETTINGS, OUT" width="100%">
+<!-- /made:board -->
+
 ## How to use
+
+<!-- made:use -->
+Open the XTM at [#data-3](https://xtm.wbsps.ca/#data-3). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+
+1. WATCH CPU. It is the whole machine.
+2. WATCH TAP CPU. One full core is 100.
+3. WATCH SPREAD. The busiest module is on top.
+4. WATCH for red. That part is too busy.
+5. WATCH for a yellow alarm. Point at it.
+<!-- /made:use -->
 
 1. Look at CPU and RAM first: the whole machine. Then TAP CPU and TAP RAM: the part that the Tap takes of it. TAP CPU
    counts cores: 200 % is two full cores.
@@ -28,7 +64,7 @@ There is nothing to set, and looking changes nothing.
 | PAGES | The pages connected to the Tap: how many, how many headless, how long the oldest is open (`3 · 2 HEADLESS · 7 H`). The tooltip lists each page: its origin, headless or not, how long open and since when, its streams (`flow`, `meters`, `ingest`, `egress`). Red when a headless page is open 1 h or more: a test left it running. No IP addresses. |
 | SPREAD | The Tap's work by module: its threads in groups by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core. A number after a separator is a copy (`http-33` is in `http`); a number after a letter is part of the name (`a566`, `rack-M464`). Each Tap thread starts with a name `<module>-<job>` (`wbs_common::spawn_named`, at most 15 bytes). A group is red when one thread holds most of a core (that work cannot spread). |
 | PROCESSES | In a split Tap (`WBS_PROCESSES=racks`), the SPREAD lists the Tap's processes (GET /api/processes): one row for each, the busiest first, a stopped one red (OFF). The tooltip gives `ward-beck-<name>`, its PID (444nnn when the binary has cap_checkpoint_restore), memory, threads, restarts and its plugins or worker. TAP CPU, TAP RAM and THREADS are the sums of all processes. Why: user, 2026-12-13: "Each turret and each panel and each NMOS and each control should be a process there", "all names". |
-| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, a Tap process whose memory keeps growing over five minutes (in a split Tap, a hot thread and growing memory name their process: `router of wb-router holds 91 % of a core`), (Linux) PipeWire's data loop not real-time: "add the user to the pipewire group and log in again" (read once a minute), or (Linux) the Tap's own 1 ms audio threads not real-time (`tap-rt`, read each 10 s): "Tap audio not real-time (2 of 9 threads: coms, router): add the user to the pipewire group (or give @audio rtprio) and log in again". The threads ask real time themselves (`wbs_common::rt::promote`, Ward-Beck-Audio-Tap#34); the check reads their policy in `/proc` (this process or, in a split Tap, the supervisor and each of its processes), so it also sees a thread that dropped back at the runaway limit. |
+| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, Tap memory that keeps growing over five minutes, (Linux) PipeWire's data loop not real-time: "add the user to the pipewire group and log in again" (read once a minute), or (Linux) the Tap's own 1 ms audio threads not real-time (`tap-rt`, read each 10 s): "Tap audio not real-time (2 of 9 threads: coms, router): add the user to the pipewire group (or give @audio rtprio) and log in again". The threads ask real time themselves (`wbs_common::rt::promote`, Ward-Beck-Audio-Tap#34); the check reads their policy in `/proc` (this process and, in a split Tap, its sibling processes), so it also sees a thread that dropped back at the runaway limit. |
 | DRAWING IN SOFTWARE | Yellow, blinking, one line: the page has no GPU WebGL2 (Chrome with `--disable-gpu`, or a blocklisted GPU, draws with SwiftShader and the screens cost 20–80 ms a frame). Nothing when the GPU draws. Read once, when the face is built (XTM.WBSps.ca#110). |
 
 The Tap writes a bottleneck to its log when it held 10 s, and its clearing when it was gone 10 s (area `computer`).
@@ -39,7 +75,51 @@ Without the Tap, the module shows **NO TAP**. When the Tap cannot read the count
 
 Windows has no load average: there the LOAD line is hidden, and the swap is not shown.
 
+## Ins and outs
+
+<!-- made:io -->
+In: nothing; out: data only, no audio.
+<!-- /made:io -->
+
 ## API
+
+<!-- made:api -->
+The Tap answers on `http://localhost:8467`. The answers below are from a Tap with no settings, cut where "…" stands. Send a body with `curl -s localhost:8467/<route> -d '<body>'`.
+
+**`GET /api/computer`**
+
+```json
+{
+  "seen": true,
+  "machine": {
+    "cpu": 25.4,
+    "cores": [11.2, 12.9, "… 6 more"],
+    "load": [0.5, 0.5, 0.5],
+    "mem_total_mb": 15625,
+    "mem_used_mb": 7812,
+    "mem_pct": 50,
+    "swap_used_mb": 0
+  },
+  "tap": { "cpu": 20.9, "rss_mb": 372, "threads": 274, "groups": 187 },
+  "spread": [
+    { "name": "aes67-tx", "cpu": 7, "threads": 2, "hottest": 4, "hottest_name": "aes67-tx" },
+    "… 186 more"
+  ],
+  "bottlenecks": [
+    { "key": "tap-rt", "what": "Tap audio not real-time (70 of 70 threads: aes67-tx, coms, c …" },
+    "… 1 more"
+  ],
+  "history": {
+    "every_s": 1,
+    "fields": ["machine_cpu", "tap_cpu", "tap_rss_mb"],
+    "points": [[41.9, 0, 146], "… 162 more"]
+  },
+  "pages": []
+}
+```
+
+**`POST /api/computer`**
+<!-- /made:api -->
 
 `GET /api/computer`. The Tap reads the system's counters one time each second: Linux `/proc`, the Windows API or the
 macOS Mach API. On other systems, `seen: false`.
@@ -48,17 +128,90 @@ macOS Mach API. On other systems, `seen: false`.
 |---|---|
 | `seen` | `true` when the counters are readable; else `false` and `why` |
 | `machine` | `cpu`, `cores[]`, `load` (empty on Windows), `mem_total_mb`, `mem_used_mb`, `mem_pct`, `swap_used_mb` (`null` on Windows) |
-| `tap` | `cpu`, `rss_mb`, `threads`: the sums of all the processes of the Tap; `groups` |
+| `tap` | `cpu`, `rss_mb`, `threads`, `groups` |
 | `spread[]` | `name`, `cpu`, `threads`, `hottest`, `hottest_name` |
 | `bottlenecks[]` | `key`, `what` |
 | `history` | Five minutes, one point each second: `machine_cpu`, `tap_cpu`, `tap_rss_mb` |
 | `pages[]` | The pages with a stream open to the Tap, the oldest first: `origin` (no IP address), `headless`, `open_s`, `since`, `streams` (open streams by kind). The Tap host adds it (`host/src/pages.rs`), not this crate: the host is the process that the pages connect to. A page is one tab: the XTM sends `page=<id>` on its flow and its meter stream. |
 
-The module watches every process of a split Tap (Linux) for less than 2 % of a core: each second one read for each
-process, and the threads of a fifth of the processes. Thus `spread[]` is the mean of the last five seconds there. A
-process that is busy enough to have a hot thread has its threads read each second.
+## Hooks and handles
+
+<!-- made:hooks -->
+### DSP and engine
+
+Crate [`wbs-computer`](https://github.com/WardBeckSystems/Computer.WBSps.ca/tree/main/rust/src)
+
+| Public item | What it does |
+|---|---|
+| `fn plug()` | Plugs CM444 into the host and starts the sampler. |
+| `fn status() -> Value` | GET /api/computer: the last second and five minutes of history. |
+| `fn group_of(name: &str) -> String` | Gives the group of a thread name: the number of a numbered copy is removed (`http-33` → `http`, `rack-M462.2` → `rack-M462`). |
+| `fn start()` | Starts the sampler thread (only one time). |
+
+### Face
+
+| Export | File | What it is |
+|---|---|---|
+| `processRows(p)` | [web/index.ts](web/index.ts) | Gives the rows of the PROCESSES list (the busiest first, a stopped process first of all) and the sums of all processes with the supervisor: CPU (100 % = one … |
+| `pagesLine(pages)` | [web/index.ts](web/index.ts) | Gives the PAGES line, its tooltip and whether it is red. |
+| `const computerFace` | [web/index.ts](web/index.ts) | Gives the HTML of the CM444 module. |
+| `class ComputerModule` | [web/index.ts](web/index.ts) | The CM444 module: its element, its poll and its paint. |
+
+`data-*` handles (the code looks for them): `data-cm`.
+
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-rack-units`.
+<!-- /made:hooks -->
+
+## Build with it
+
+<!-- made:build -->
+The crate `wbs-computer` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/Computer.WBSps.ca`. It builds there, not alone. Another crate of the workspace uses it with:
+
+```toml
+[dependencies]
+wbs-computer = { path = "../../Computer.WBSps.ca/rust" }
+```
+
+The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
+
+```rust
+//! Reads this computer for three seconds, and gives what the CM444 shows.
+
+use std::{thread::sleep, time::Duration};
+
+fn main() {
+    wbs_computer::start(); // the sampler thread: one reading each second
+    sleep(Duration::from_secs(3));
+    println!("{:#}", wbs_computer::status());
+    // the threads are added up by their group
+    assert_eq!(wbs_computer::group_of("http-33"), "http");
+}
+```
+
+Build and test:
+
+```sh
+git clone --recurse-submodules https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
+cargo test -p wbs-computer
+cargo run -p wbs-computer --example use_it
+
+# the face, in the XTM
+git clone --recurse-submodules https://github.com/WardBeckSystems/XTM.WBSps.ca && cd XTM.WBSps.ca
+npm install && npx vite
+```
+<!-- /made:build -->
 
 ## Reuse it
+
+<!-- made:reuse -->
+- **As a Tap plugin**: `wbs-computer` plugs into the Audio Tap. Put it in the dependencies of `host/`; the host finds its `plug()`. Leave it out, and the Tap runs without it.
+- **As a face**: the XTM mounts this repo as `Computer.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/views/data-stream-view.ts`):
+
+  ```ts
+  import { ComputerModule } from '../../Computer.WBSps.ca/web';
+  ```
+- **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
+<!-- /made:reuse -->
 
 - **In a Tap.** Call `wbs_computer::plug()`: it starts the reader and serves `GET /api/computer`.
 - **In another Rust program.** Call `wbs_computer::start()` once, then read `wbs_computer::status()` as often as you want:
@@ -67,6 +220,16 @@ process that is busy enough to have a hot thread has its threads read each secon
 - **From other software.** Poll `GET /api/computer`, at most once a second: the values change no faster.
 - **The face.** `ComputerModule` in `web/index.ts` gives one element (`el`) that polls only while it shows. It imports
   shared files of the XTM (`../../src/…`), so it builds inside it.
+
+## Test
+
+<!-- made:test -->
+The tests and the procedure by hand: [TEST.md](TEST.md). From the XTM's folder:
+
+```sh
+node tools/module-test.mjs Computer.WBSps.ca
+```
+<!-- /made:test -->
 
 ## Files
 
