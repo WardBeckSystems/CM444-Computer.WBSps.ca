@@ -3,7 +3,7 @@
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **CM444 Computer** | THE TAP'S COMPUTER AND ITS LOAD | [#data-3](https://xtm.wbsps.ca/#data-3) | new module | [wbs-computer](https://github.com/WardBeckSystems/Computer.WBSps.ca/tree/main/rust/src) |
+| **CM444 Computer** | THE TAP'S COMPUTER AND ITS LOAD | [#data-3](https://xtm.wbsps.ca/#data-3) | new module | [wbs-computer](https://github.com/WardBeckSystems/CM444-Computer.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how the Tap's load is spread.
@@ -143,7 +143,7 @@ process that is busy enough to have a hot thread has its threads read each secon
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-computer`](https://github.com/WardBeckSystems/Computer.WBSps.ca/tree/main/rust/src)
+Crate [`wbs-computer`](https://github.com/WardBeckSystems/CM444-Computer.WBSps.ca/tree/main/rust/src)
 
 | Public item | What it does |
 |---|---|
