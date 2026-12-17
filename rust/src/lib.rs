@@ -124,11 +124,28 @@ pub fn status() -> Value {
     v
 }
 
+/// Tells if the last tick could read the counters. Why: the device of the plugin is on only then.
+pub(crate) fn seen() -> bool {
+    state().lock().unwrap_or_else(|e| e.into_inner()).now["seen"] == true
+}
+
 /// Gives the group of a thread name: the number of a numbered copy is removed (`http-33` → `http`, `rack-M462.2` → `rack-M462`).
 /// Only a number after a separator (`-`, `.`, `_`, `#`, `:`, space) is a copy number. A number right after a letter is part
 /// of the name (`a566`, `rack-M464`, `pod-POD16`).
 ///
 /// Why: the SPREAD shows the load of each module, not of each thread. A module can run many threads with the same name.
+///
+/// ```
+/// use wbs_computer::group_of;
+/// // Share of a core of each thread, added up by module.
+/// let threads = [("http-31", 2.0), ("http-33", 1.5), ("rack-M464", 4.0)];
+/// let mut load = std::collections::BTreeMap::new();
+/// for (name, cpu) in threads {
+///     *load.entry(group_of(name)).or_insert(0.0) += cpu;
+/// }
+/// assert_eq!(load["http"], 3.5);
+/// assert_eq!(load["rack-M464"], 4.0); // 464 is the model, not a copy number
+/// ```
 pub fn group_of(name: &str) -> String {
     let t = name.trim();
     let cut = t.trim_end_matches(|c: char| c.is_ascii_digit());

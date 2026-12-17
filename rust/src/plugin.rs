@@ -15,6 +15,18 @@ impl Plugin for ComputerPlugin {
     fn name(&self) -> &'static str {
         "computer"
     }
+    /// The one device: this computer. Why: GET /api/plugins names the module, so that its board and its card find it.
+    fn devices(&self) -> Vec<wbs_plugin::Device> {
+        vec![wbs_plugin::Device {
+            id: "computer".into(),
+            label: "CM444 COMPUTER".into(),
+            kind: "diagnostics".into(),
+            on: crate::seen(),
+            endpoints: vec!["/api/computer".into()],
+            extra: serde_json::json!({}),
+            ..Default::default()
+        }]
+    }
     /// Answers GET /api/computer. Why: the face's poll and the API card read it.
     fn get(&self, path: &str, _query: &str) -> Option<RouteResult> {
         (path == "/api/computer").then(|| Ok(json_reply(&crate::status())))
@@ -27,4 +39,18 @@ impl Plugin for ComputerPlugin {
 pub fn plug() {
     wbs_plugin::register(&ComputerPlugin);
     crate::start();
+}
+
+#[cfg(test)]
+mod tests {
+    use wbs_plugin::Plugin;
+
+    /// Checks the device that module.json names (engine: computer / computer), with no audio flow.
+    #[test]
+    fn one_device_with_no_flow() {
+        let d = super::ComputerPlugin.devices();
+        assert_eq!(d.len(), 1);
+        assert_eq!((d[0].id.as_str(), d[0].label.as_str()), ("computer", "CM444 COMPUTER"));
+        assert!(d[0].reads.is_empty() && d[0].writes.is_empty());
+    }
 }

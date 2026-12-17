@@ -12,7 +12,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 
 | Check | What it checks |
 |---|---|
-| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. The "running, nothing routed" fault: no ROUTER output with an input, the line names the busiest processes. |
+| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. The "running, nothing routed" fault: no ROUTER output with an input, the line names the busiest processes. The one device, `computer`, with no flow. |
 | The XTM, headless, on DATA | One `.cm444` module |
 | `GET /api/computer` (only when the Tap answers) | The key `seen` |
 

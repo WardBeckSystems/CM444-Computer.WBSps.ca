@@ -1,0 +1,22 @@
+{
+  "modules": [
+    {
+      "model": "CM444",
+      "name": "Computer",
+      "does": "THE TAP'S COMPUTER AND ITS LOAD",
+      "view": "data",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Computer.WBSps.ca", "path": "rust/src", "crate": "wbs-computer" },
+      "engine": { "plugin": "computer", "device": "computer" },
+      "io": { "in": "none", "out": "data" },
+      "guide": [
+        "WATCH CPU. It is the whole machine.",
+        "WATCH TAP CPU. One full core is 100.",
+        "WATCH SPREAD. The busiest module is on top.",
+        "WATCH for red. That part is too busy.",
+        "WATCH for a yellow alarm. Point at it."
+      ]
+    }
+  ]
+}
