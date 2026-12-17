@@ -134,6 +134,10 @@ macOS Mach API. On other systems, `seen: false`.
 | `history` | Five minutes, one point each second: `machine_cpu`, `tap_cpu`, `tap_rss_mb` |
 | `pages[]` | The pages with a stream open to the Tap, the oldest first: `origin` (no IP address), `headless`, `open_s`, `since`, `streams` (open streams by kind). The Tap host adds it (`host/src/pages.rs`), not this crate: the host is the process that the pages connect to. A page is one tab: the XTM sends `page=<id>` on its flow and its meter stream. |
 
+The module watches every process of a split Tap (Linux) for less than 2 % of a core: each second one read for each
+process, and the threads of a fifth of the processes. Thus `spread[]` is the mean of the last five seconds there. A
+process that is busy enough to have a hot thread has its threads read each second.
+
 ## Hooks and handles
 
 <!-- made:hooks -->
