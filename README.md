@@ -7,6 +7,17 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 - The user asked for it (user, 2026-12-12: "a computer module that is really a computer and process diagnosis. how is
   the dsp load spread … cpu usage … ram usage … bottle necks … could also be with the logging").
 
+## How to use
+
+1. Look at CPU and RAM first: the whole machine. Then TAP CPU and TAP RAM: the part that the Tap takes of it. TAP CPU
+   counts cores: 200 % is two full cores.
+2. Look at SPREAD to see which module makes the load. The busiest is on top. In a split Tap the list says PROCESSES.
+3. Red means too much: a full core, a busy thread, a stopped process, or a test page that was left open.
+4. If BOTTLENECK blinks, rest the pointer on it. The text says what is short, and for some faults how to repair it.
+5. If the fault is gone before you look, open the Logging bucket: a bottleneck of 10 s or more is in the log.
+
+There is nothing to set, and looking changes nothing.
+
 ## Controls
 
 | On the face | What it shows |
@@ -47,10 +58,21 @@ The module watches every process of a split Tap (Linux) for less than 2 % of a c
 process, and the threads of a fifth of the processes. Thus `spread[]` is the mean of the last five seconds there. A
 process that is busy enough to have a hot thread has its threads read each second.
 
+## Reuse it
+
+- **In a Tap.** Call `wbs_computer::plug()`: it starts the reader and serves `GET /api/computer`.
+- **In another Rust program.** Call `wbs_computer::start()` once, then read `wbs_computer::status()` as often as you want:
+  the same JSON as the API. It then measures your program in place of the Tap. `group_of` adds threads up by module; its
+  doc comment has an example that the test runs. The fault "running, nothing routed" has a meaning only in a Tap.
+- **From other software.** Poll `GET /api/computer`, at most once a second: the values change no faster.
+- **The face.** `ComputerModule` in `web/index.ts` gives one element (`el`) that polls only while it shows. It imports
+  shared files of the XTM (`../../src/…`), so it builds inside it.
+
 ## Files
 
 | File | Job |
 |---|---|
+| `module.json` | The card of the module: its board, this README and the checks read it |
 | `rust/src/lib.rs` | The state, `GET /api/computer`, the thread groups and the start |
 | `rust/src/sampler.rs` | The tick each second: the shares, the spread and the bottleneck rules |
 | `rust/src/hold.rs` | The hold time of the bottleneck log: 10 s in, 10 s out |
@@ -60,7 +82,7 @@ process that is busy enough to have a hot thread has its threads read each secon
 | `rust/src/win.rs` | The Windows back end: the same counters from the Windows API |
 | `rust/src/mac.rs` | The macOS back end: the same counters from the Mach and BSD API |
 | `rust/src/none.rs` | The back end for other systems: it cannot read (`seen: false`) |
-| `rust/src/plugin.rs` | The plugin for the Tap host: the route |
+| `rust/src/plugin.rs` | The plugin for the Tap host: the route and the device |
 | `rust/build.rs` | Writes the plugin's endpoint catalogue |
 | `web/index.ts` | The face: the CM444 module, its poll and its paint |
 | `web/computer.css` | The face's styles |
