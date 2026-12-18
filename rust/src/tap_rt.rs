@@ -35,14 +35,62 @@ pub(crate) fn is_audio(name: &str) -> bool {
     !NOT_AUDIO.contains(&crate::group_of(name).as_str()) && !name.ends_with("-link") && (EXACT.contains(&name) || PREFIX.iter().any(|p| name.starts_with(p)))
 }
 
+/// The fix when the account is not in the group yet, and when it is but this login started before (Ward-Beck-Audio-Tap#59).
+const FIX_JOIN: &str = "add the user to the pipewire group (or give @audio rtprio) and log in again";
+const FIX_RELOG: &str = "you are in the pipewire group: log out and in once";
+
+/// Tells if `etc_group` (the text of /etc/group) lists `user` in the group `pipewire`, and gives its GID.
+///
+/// Why: the installer adds the user (`usermod -aG pipewire`), but a running login keeps its old groups and its old
+/// `rtprio` limit (pam_limits sets it at login); only /etc/group shows the new membership.
+fn pipewire_gid(etc_group: &str, user: &str) -> Option<u32> {
+    etc_group.lines().find_map(|l| {
+        let mut f = l.split(':');
+        let (name, _, gid, members) = (f.next()?, f.next()?, f.next()?, f.next()?);
+        (name == "pipewire" && members.split(',').any(|m| m.trim() == user)).then(|| gid.parse().ok()).flatten()
+    })
+}
+
+/// Gives the fix for the line: log out and in once when /etc/group has the user in `pipewire` but the process
+/// (`status`: the text of /proc/self/status) lacks that group; else join the group.
+fn fix(etc_group: &str, user: &str, status: &str) -> &'static str {
+    let Some(gid) = pipewire_gid(etc_group, user) else { return FIX_JOIN };
+    let has = status.lines().filter(|l| l.starts_with("Groups:") || l.starts_with("Gid:")).flat_map(|l| l.split_whitespace().skip(1)).any(|g| g.parse() == Ok(gid));
+    if has { FIX_JOIN } else { FIX_RELOG }
+}
+
+/// Gives the user name of this process: $USER, else /etc/passwd by the real UID.
+fn user_name(status: &str) -> String {
+    if let Ok(u) = std::env::var("USER") {
+        return u;
+    }
+    let uid = status.lines().find(|l| l.starts_with("Uid:")).and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
+    let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
+    passwd.lines().find_map(|l| {
+        let f: Vec<&str> = l.split(':').collect();
+        (f.len() > 2 && f[2] == uid).then(|| f[0].to_string())
+    }).unwrap_or_default()
+}
+
+/// Gives the fix for this machine and this process.
+fn fix_here() -> &'static str {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let group = std::fs::read_to_string("/etc/group").unwrap_or_default();
+    fix(&group, &user_name(&status), &status)
+}
+
 /// Gives the line of the bottleneck: how many of the audio threads run without real time, the first names, the fix.
 pub(crate) fn what(not_rt: &[String], total: usize) -> String {
+    what_with(not_rt, total, fix_here())
+}
+
+fn what_with(not_rt: &[String], total: usize, fix: &str) -> String {
     let mut names: Vec<&str> = not_rt.iter().map(String::as_str).collect();
     names.sort_unstable();
     names.dedup();
     let more = if names.len() > 3 { " …" } else { "" };
     format!(
-        "Tap audio not real-time ({} of {total} threads: {}{more}): add the user to the pipewire group (or give @audio rtprio) and log in again",
+        "Tap audio not real-time ({} of {total} threads: {}{more}): {fix}",
         not_rt.len(),
         names[..names.len().min(3)].join(", ")
     )
@@ -152,9 +200,23 @@ mod tests {
 
     #[test]
     fn the_line_names_three_and_says_the_fix() {
-        let l = what(&["router".into(), "coms".into(), "rack-a".into(), "rack-b".into()], 9);
+        let l = what_with(&["router".into(), "coms".into(), "rack-a".into(), "rack-b".into()], 9, FIX_JOIN);
         assert!(l.starts_with("Tap audio not real-time (4 of 9 threads: coms, rack-a, rack-b …)"), "{l}");
         assert!(l.ends_with("add the user to the pipewire group (or give @audio rtprio) and log in again"));
+    }
+
+    #[test]
+    fn in_the_group_but_not_this_login_says_log_out_and_in() {
+        let group = "audio:x:29:\npipewire:x:118:bob,anthony\nanthony:x:1000:\n";
+        let old = "Uid:\t1000\t1000\t1000\t1000\nGid:\t1000\t1000\t1000\t1000\nGroups:\t4 27 1000 \n";
+        let new = "Gid:\t1000\t1000\t1000\t1000\nGroups:\t4 27 118 1000 \n";
+        assert_eq!(fix(group, "anthony", old), FIX_RELOG);
+        assert_eq!(fix(group, "anthony", new), FIX_JOIN);
+        assert_eq!(fix(group, "carol", old), FIX_JOIN);
+        assert_eq!(fix("pipewire:x:118:\n", "anthony", old), FIX_JOIN);
+        // `sg pipewire` makes it the primary group.
+        assert_eq!(fix(group, "anthony", "Gid:\t118\t118\t118\t118\nGroups:\t4 1000\n"), FIX_JOIN);
+        assert!(what_with(&["router".into()], 1, FIX_RELOG).ends_with("router): you are in the pipewire group: log out and in once"));
     }
 
     #[test]
