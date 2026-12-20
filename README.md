@@ -244,10 +244,10 @@ node tools/module-test.mjs Computer.WBSps.ca
 | `rust/src/sampler.rs` | The tick each second: the shares, the spread and the bottleneck rules |
 | `rust/src/hold.rs` | The hold time of the bottleneck log: 10 s in, 10 s out |
 | `rust/src/pipewire.rs` | Linux: once a minute, the scheduling policy of PipeWire's `pw-data-loop` (SCHED_OTHER = a bottleneck) |
-| `rust/src/tap_rt.rs` | Linux: each 10 s, the scheduling policy of the Tap's 1 ms audio threads (router, coms, coms-line/pnl/stn, faders, stage, venue-, rack-, microcom-mix, aes67-tx); one SCHED_OTHER = the bottleneck `tap-rt` |
-| `rust/src/proc.rs` | The Linux back end: the reads of the `/proc` counters |
-| `rust/src/win.rs` | The Windows back end: the same counters from the Windows API |
-| `rust/src/mac.rs` | The macOS back end: the same counters from the Mach and BSD API |
+| `rust/src/tap_real_time.rs` | Linux: each 10 s, the scheduling policy of the Tap's 1 ms audio threads (router, coms, coms-line/pnl/stn, faders, stage, venue-, rack-, microcom-mix, aes67-tx); one SCHED_OTHER = the bottleneck `tap-rt` |
+| `rust/src/linux.rs` | The Linux back end: the reads of the `/proc` counters |
+| `rust/src/windows.rs` | The Windows back end: the same counters from the Windows API |
+| `rust/src/macos.rs` | The macOS back end: the same counters from the Mach and BSD API |
 | `rust/src/none.rs` | The back end for other systems: it cannot read (`seen: false`) |
 | `rust/src/plugin.rs` | The plugin for the Tap host: the route and the device |
 | `rust/build.rs` | Writes the plugin's endpoint catalogue |

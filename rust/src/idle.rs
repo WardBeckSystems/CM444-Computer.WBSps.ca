@@ -7,13 +7,13 @@
 //! whole Tap stays under 20 % of one core. The line names the busiest processes (a split Tap) so that the one that
 //! still works is found.
 //!
-//! How: each 10 s it adds the CPU ticks of every process of the Tap (one, or the supervisor and its
-//! children: tap_rt.rs `tap_pids`) and compares with the read before. Only when that is 20 % or more does it ask
+//! How: each 10 seconds it adds the CPU (Central Processing Unit) ticks of every process of the Tap (one, or the supervisor and its
+//! children: tap_real_time.rs `tap_process_ids`) and compares with the read before. Only when that is 20 % or more does it ask
 //! GET /api/router (through the supervisor in a split Tap) whether any output has an input.
 //!
 //! Used by: sampler.rs (one `check` each tick).
 
-use crate::proc::process;
+use crate::linux::process;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -23,33 +23,33 @@ const EVERY: Duration = Duration::from_secs(10);
 pub(crate) const LIMIT: f64 = 20.0;
 /// The bottleneck's key. Why: the face and the log key on it.
 pub(crate) const KEY: &str = "idle-load";
-/// The ticks in one second (USER_HZ). Why: process ticks become a share of a core.
-const HZ: f64 = 100.0;
+/// The ticks in one second (the kernel's `USER_HZ`). Why: process ticks become a share of a core.
+const TICKS_PER_SECOND: f64 = 100.0;
 
 /// Gives the line of the fault: the Tap's share of a core and its three busiest processes.
 pub(crate) fn what(total: f64, top: &[(String, f64)]) -> String {
-    let names: Vec<String> = top.iter().take(3).map(|(n, c)| format!("{n} {c:.0} %")).collect();
+    let names: Vec<String> = top.iter().take(3).map(|(process_name, share)| format!("{process_name} {share:.0} %")).collect();
     let more = if names.is_empty() { String::new() } else { format!(" (most: {})", names.join(", ")) };
     format!("running, nothing routed: the Tap takes {total:.0} % of a core with no route{more}")
 }
 
-/// Tells if the ROUTER status `v` (GET /api/router) has no route: no output with an input. False when the status
+/// Tells if the ROUTER status `router_status` (GET /api/router) has no route: no output with an input. False when the status
 /// cannot be read (no router: nothing to say).
-pub(crate) fn nothing_routed(v: &serde_json::Value) -> bool {
-    v["outputs"].as_array().is_some_and(|o| o.iter().all(|x| x["inputs"].as_array().is_none_or(Vec::is_empty)))
+pub(crate) fn nothing_routed(router_status: &serde_json::Value) -> bool {
+    router_status["outputs"].as_array().is_some_and(|outputs| outputs.iter().all(|output| output["inputs"].as_array().is_none_or(Vec::is_empty)))
 }
 
 /// Gives the status of the ROUTER, or Null. Why: the check asks it only when the load is over LIMIT.
 fn router() -> serde_json::Value {
-    wbs_plugin::route_get("/api/router", "").and_then(|r| wbs_plugin::params::reply_value(&r)).unwrap_or_default()
+    wbs_plugin::route_get("/api/router", "").and_then(|reply| wbs_plugin::params::reply_value(&reply)).unwrap_or_default()
 }
 
-/// Gives (pid → (name, ticks)) of the processes `pids`. Why: the CPU of a process is the change of its ticks.
-fn read(pids: &[String]) -> HashMap<String, (String, u64)> {
-    pids.iter().filter_map(|pid| process(pid).and_then(|p| Some((pid.clone(), (p.name, p.ticks?))))).collect()
+/// Gives (process id → (name, ticks)) of the processes `process_ids`. Why: the CPU of a process is the change of its ticks.
+fn read(process_ids: &[String]) -> HashMap<String, (String, u64)> {
+    process_ids.iter().filter_map(|process_id| process(process_id).and_then(|tap_process| Some((process_id.clone(), (tap_process.name, tap_process.ticks?))))).collect()
 }
 
-/// The last read, its time and the answer. Why: the sampler asks each second; the read runs each 10 s.
+/// The last read, its time and the answer. Why: the sampler asks each second; the read runs each 10 seconds.
 #[derive(Default)]
 pub(crate) struct Check {
     at: Option<Instant>,
@@ -60,36 +60,36 @@ pub(crate) struct Check {
 impl Check {
     /// Gives the fault line when the Tap uses LIMIT or more of a core with nothing routed; None otherwise, or before
     /// the second read.
-    pub(crate) fn check(&mut self, now: Instant, pids: &[String]) -> Option<String> {
-        if self.at.is_some_and(|a| now.duration_since(a) < EVERY) {
+    pub(crate) fn check(&mut self, now: Instant, process_ids: &[String]) -> Option<String> {
+        if self.at.is_some_and(|last_read| now.duration_since(last_read) < EVERY) {
             return self.line.clone();
         }
-        self.tick(now, pids)
+        self.tick(now, process_ids)
     }
 
     /// Reads the ticks again and decides. Why: `check` calls it each EVERY.
-    fn tick(&mut self, now: Instant, pids: &[String]) -> Option<String> {
-        let dt = self.at.map(|a| now.duration_since(a).as_secs_f64()).unwrap_or(0.0);
-        let cur = read(pids);
-        let mut per: Vec<(String, f64)> = cur
+    fn tick(&mut self, now: Instant, process_ids: &[String]) -> Option<String> {
+        let elapsed_seconds = self.at.map(|last_read| now.duration_since(last_read).as_secs_f64()).unwrap_or(0.0);
+        let current = read(process_ids);
+        let mut per_process: Vec<(String, f64)> = current
             .iter()
-            .filter_map(|(pid, (name, t))| {
-                let (_, was) = self.last.get(pid).filter(|(n, _)| n == name)?;
-                Some((name.clone(), 100.0 * t.saturating_sub(*was) as f64 / HZ / dt.max(0.2)))
+            .filter_map(|(process_id, (name, ticks))| {
+                let (_, was) = self.last.get(process_id).filter(|(last_name, _)| last_name == name)?;
+                Some((name.clone(), 100.0 * ticks.saturating_sub(*was) as f64 / TICKS_PER_SECOND / elapsed_seconds.max(0.2)))
             })
             .collect();
         let first = self.at.is_none();
         self.at = Some(now);
-        self.last = cur;
+        self.last = current;
         if first {
             self.line = None;
             return None;
         }
-        let total: f64 = per.iter().map(|p| p.1).sum();
+        let total: f64 = per_process.iter().map(|share| share.1).sum();
         self.line = None;
         if total >= LIMIT && nothing_routed(&router()) {
-            per.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-            self.line = Some(what(total, &per));
+            per_process.sort_by(|left, right| right.1.partial_cmp(&left.1).unwrap_or(std::cmp::Ordering::Equal));
+            self.line = Some(what(total, &per_process));
         }
         self.line.clone()
     }
@@ -109,15 +109,15 @@ mod tests {
 
     #[test]
     fn the_line_names_the_busiest() {
-        let l = what(150.4, &[("wb-turret-3".into(), 40.0), ("ward-beck-coms".into(), 30.2), ("ward-beck-venues".into(), 20.0), ("x".into(), 1.0)]);
-        assert_eq!(l, "running, nothing routed: the Tap takes 150 % of a core with no route (most: wb-turret-3 40 %, ward-beck-coms 30 %, ward-beck-venues 20 %)");
+        let line = what(150.4, &[("wb-turret-3".into(), 40.0), ("ward-beck-coms".into(), 30.2), ("ward-beck-venues".into(), 20.0), ("x".into(), 1.0)]);
+        assert_eq!(line, "running, nothing routed: the Tap takes 150 % of a core with no route (most: wb-turret-3 40 %, ward-beck-coms 30 %, ward-beck-venues 20 %)");
     }
 
     #[test]
     fn the_first_read_says_nothing() {
         // One read gives no share yet; this test process is far under the limit anyway.
-        let (mut c, pids) = (Check::default(), crate::tap_rt::tap_pids());
-        assert_eq!(c.check(Instant::now(), &pids), None);
-        assert_eq!(c.check(Instant::now(), &pids), None, "within 10 s: the same answer, no new read");
+        let (mut check, process_ids) = (Check::default(), crate::tap_real_time::tap_process_ids());
+        assert_eq!(check.check(Instant::now(), &process_ids), None);
+        assert_eq!(check.check(Instant::now(), &process_ids), None, "within 10 seconds: the same answer, no new read");
     }
 }

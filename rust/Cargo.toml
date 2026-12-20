@@ -11,7 +11,7 @@ serde_json.workspace = true
 wbs-log.workspace = true
 wbs-plugin.workspace = true
 
-# Windows back end (win.rs): the core, memory and thread counters.
+# Windows back end (windows.rs): the core, memory and thread counters.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Wdk_System_SystemInformation",
@@ -23,11 +23,11 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_WindowsProgramming",
 ] }
 
-# Linux back end (proc.rs): the page size, to give a process's pages in kB.
+# Linux back end (linux.rs): the page size, to give a process's pages in kilobytes.
 [target.'cfg(target_os = "linux")'.dependencies]
 libc.workspace = true
 
-# macOS back end (mac.rs): the Mach and BSD calls.
+# macOS back end (macos.rs): the Mach and BSD calls.
 [target.'cfg(target_os = "macos")'.dependencies]
 libc.workspace = true
 mach2 = "0.4"

@@ -27,7 +27,7 @@ impl Plugin for ComputerPlugin {
             ..Default::default()
         }]
     }
-    /// Answers GET /api/computer. Why: the face's poll and the API card read it.
+    /// Answers GET /api/computer. Why: the face's poll and the API (Application Programming Interface) card read it.
     fn get(&self, path: &str, _query: &str) -> Option<RouteResult> {
         (path == "/api/computer").then(|| Ok(json_reply(&crate::status())))
     }
@@ -48,9 +48,9 @@ mod tests {
     /// Checks the device that module.json names (engine: computer / computer), with no audio flow.
     #[test]
     fn one_device_with_no_flow() {
-        let d = super::ComputerPlugin.devices();
-        assert_eq!(d.len(), 1);
-        assert_eq!((d[0].id.as_str(), d[0].label.as_str()), ("computer", "CM444 COMPUTER"));
-        assert!(d[0].reads.is_empty() && d[0].writes.is_empty());
+        let devices = super::ComputerPlugin.devices();
+        assert_eq!(devices.len(), 1);
+        assert_eq!((devices[0].id.as_str(), devices[0].label.as_str()), ("computer", "CM444 COMPUTER"));
+        assert!(devices[0].reads.is_empty() && devices[0].writes.is_empty());
     }
 }

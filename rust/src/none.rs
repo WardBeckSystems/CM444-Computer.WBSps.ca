@@ -5,7 +5,7 @@
 //!
 //! Used by: lib.rs (as `os`), sampler.rs.
 
-use crate::{Mem, Proc};
+use crate::{Memory, TapProcess};
 use std::collections::HashMap;
 
 /// Tells that the counters are not readable. Why: the module says that it cannot see.
@@ -19,17 +19,17 @@ pub(crate) fn cores() -> Vec<(u64, u64)> {
 }
 
 /// No memory values. Why: the same functions as the other back ends.
-pub(crate) fn mem() -> Mem {
-    Mem::default()
+pub(crate) fn memory() -> Memory {
+    Memory::default()
 }
 
 /// No process. Why: the same functions as the other back ends.
-pub(crate) fn process(_pid: &str) -> Option<Proc> {
+pub(crate) fn process(_process_id: &str) -> Option<TapProcess> {
     None
 }
 
 /// No threads. Why: the same functions as the other back ends.
-pub(crate) fn threads(_pid: &str) -> HashMap<u64, (String, u64)> {
+pub(crate) fn threads(_process_id: &str) -> HashMap<u64, (String, u64)> {
     HashMap::new()
 }
 
