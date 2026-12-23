@@ -262,7 +262,9 @@ mod tests {
             .unwrap();
         // The new thread sets its own name when it starts: wait until it runs.
         running_receiver.recv().ok();
-        let found = os::threads(&std::process::id().to_string()).values().any(|(name, _)| name == "cm444-probe");
+        // More than one scan: the other tests of this process start and end threads at the same time, and a listing of
+        // the threads taken then can leave one out.
+        let found = (0..20).any(|_| os::threads(&std::process::id().to_string()).values().any(|(name, _)| name == "cm444-probe"));
         stop_sender.send(()).ok();
         probe.join().ok();
         assert!(found);
