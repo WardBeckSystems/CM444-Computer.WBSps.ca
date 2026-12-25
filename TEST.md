@@ -12,7 +12,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 
 | Check | What it checks |
 |---|---|
-| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. A hot thread and memory that grows 20 % in five minutes, in a split Tap (the process is named) and in one process. The "running, nothing routed" fault: no ROUTER output with an input, the line names the busiest processes. The one device, `computer`, with no flow. |
+| `cargo test -p wbs-computer` | Thread names in groups (numbered copies are one group). The ticks of a /proc stat line. The back end of this system reads the cores, the memory and the named threads. One second sampled. A hot thread and memory that grows 20 % in five minutes, in a split Tap (the process is named) and in one process. The "running, nothing routed" fault: no ROUTER output with an input, the line names the busiest processes. The hold time of the bottleneck log. The real-time checks of PipeWire and of the Tap's audio threads. The one device, `computer`, with no flow. |
 | The XTM, headless, on DATA | One `.cm444` module |
 | `GET /api/computer` (only when the Tap answers) | The key `seen` |
 
@@ -31,21 +31,21 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
    processes (TURRET-3, ENGINE, …), and that the tooltip of a row gives ward-beck-<name>, its PID (444nnn when the
    binary has cap_checkpoint_restore), memory, threads and restarts. `kill -9` one turret process: make sure that its
    restarts count goes up in the tooltip. TAP CPU, TAP RAM and THREADS are the sums of all processes.
-6. Linux: `chrt -p $(pgrep -xo pipewire)`. When it says SCHED_OTHER, `curl localhost:8467/api/computer` lists the
+7. Linux: `chrt -p $(pgrep -xo pipewire)`. When it says SCHED_OTHER, `curl localhost:8467/api/computer` lists the
    bottleneck `pipewire-rt` ("PipeWire not real-time: add the user to the pipewire group and log in again") within a
    minute of the Tap's start. Add the user to the group (`sudo usermod -aG pipewire $USER`), log in again, and make
    sure that `chrt` says SCHED_FIFO and that the bottleneck is gone.
-6. Linux, the Tap's own audio threads (Ward-Beck-Audio-Tap#34): `for t in /proc/$(pgrep -xo ward-beck-audio)/task/*; do
+8. Linux, the Tap's own audio threads (Ward-Beck-Audio-Tap#34): `for t in /proc/$(pgrep -xo ward-beck-audio)/task/*; do
    echo "$(cat $t/comm) $(awk '{print $41}' $t/stat)"; done | grep -E '^(router|coms|faders|stage|rack-|venue-)'`.
    Policy 1 (FIFO, an `rtprio` limit) or 2 (RR, rtkit) on each: no `tap-rt` in `/api/computer`. Start a test Tap with
    `WBS_RT=fifo` and no `rtprio` limit (or `WBS_RT=off`): policy 0, its log says `real-time refused: …` once, and
    `/api/computer` lists `tap-rt` within 10 s.
-6. Open the XTM in a headless Chrome (`google-chrome --headless=new http://localhost:8467/`). Make sure that
+9. Open the XTM in a headless Chrome (`google-chrome --headless=new http://localhost:8467/`). Make sure that
    `curl -s localhost:8467/api/computer | jq .pages` lists it with `"headless": true` and its `open_s`, and that the
    PAGES line says `HEADLESS` and the oldest age. Close the headless Chrome: the page leaves the list.
-7. On a Windows and on a macOS Tap: `curl localhost:8467/api/computer` gives `seen: true`, a list of cores and named
+10. On a Windows and on a macOS Tap: `curl localhost:8467/api/computer` gives `seen: true`, a list of cores and named
    thread groups. On Windows, the LOAD line is hidden.
-8. Start Chrome with `--disable-gpu` and open DATA → ANALYZERS, the page with CM444: make sure that one line DRAWING IN
+11. Start Chrome with `--disable-gpu` and open DATA → ANALYZERS, the page with CM444: make sure that one line DRAWING IN
    SOFTWARE blinks within 1 s. In a Chrome that draws on the GPU (chrome://gpu: WebGL2 hardware accelerated) no such
    line shows.
 

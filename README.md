@@ -64,7 +64,7 @@ There is nothing to set, and looking changes nothing.
 | PAGES | The pages connected to the Tap: how many, how many headless, how long the oldest is open (`3 · 2 HEADLESS · 7 H`). The tooltip lists each page: its origin, headless or not, how long open and since when, its streams (`flow`, `meters`, `ingest`, `egress`). Red when a headless page is open 1 h or more: a test left it running. No IP addresses. |
 | SPREAD | The Tap's work by module: its threads in groups by name (`venue-hockey`, `rx3-aoip`, `http` …), each a share of a core. A number after a separator is a copy (`http-33` is in `http`); a number after a letter is part of the name (`a566`, `rack-M464`). Each Tap thread starts with a name `<module>-<job>` (`wbs_common::spawn_named`, at most 15 bytes). A group is red when one thread holds most of a core (that work cannot spread). |
 | PROCESSES | In a split Tap (`WBS_PROCESSES=racks`), the SPREAD lists the Tap's processes (GET /api/processes): one row for each, the busiest first, a stopped one red (OFF). The tooltip gives `ward-beck-<name>`, its PID (444nnn when the binary has cap_checkpoint_restore), memory, threads, restarts and its plugins or worker. TAP CPU, TAP RAM and THREADS are the sums of all processes. Why: user, 2026-12-13: "Each turret and each panel and each NMOS and each control should be a process there", "all names". |
-| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, Tap memory that keeps growing over five minutes, (Linux) PipeWire's data loop not real-time: "add the user to the pipewire group and log in again" (read once a minute), or (Linux) the Tap's own 1 ms audio threads not real-time (`tap-rt`, read each 10 s): "Tap audio not real-time (2 of 9 threads: coms, router): add the user to the pipewire group (or give @audio rtprio) and log in again". The threads ask real time themselves (`wbs_common::rt::promote`, Ward-Beck-Audio-Tap#34); the check reads their policy in `/proc` (this process and, in a split Tap, its sibling processes), so it also sees a thread that dropped back at the runaway limit. |
+| BOTTLENECK | Yellow, blinking: a thread that holds ≥ 85 % of a core, a core ≥ 95 %, memory ≥ 90 %, swap in use, Tap memory that keeps growing over five minutes, (Linux) PipeWire's data loop not real-time: "add the user to the pipewire group and log in again" (read once a minute), or (Linux) the Tap's own 1 ms audio threads not real-time (`tap-rt`, read each 10 s): "Tap audio not real-time (2 of 9 threads: coms, router): add the user to the pipewire group (or give @audio rtprio) and log in again". The threads ask real time themselves (`wbs_common::rt::promote`, Ward-Beck-Audio-Tap#34); the check reads their policy in `/proc` (this process and, in a split Tap, its sibling processes), so it also sees a thread that dropped back at the runaway limit. It also shows `running, nothing routed` (Linux): the Tap takes 20 % of a core or more while the ROUTER has no route. |
 | DRAWING IN SOFTWARE | Yellow, blinking, one line: the page has no GPU WebGL2 (Chrome with `--disable-gpu`, or a blocklisted GPU, draws with SwiftShader and the screens cost 20–80 ms a frame). Nothing when the GPU draws. Read once, when the face is built (XTM.WBSps.ca#110). |
 
 The Tap writes a bottleneck to its log when it held 10 s, and its clearing when it was gone 10 s (area `computer`).
@@ -121,6 +121,8 @@ The Tap answers on `http://localhost:8467`. The answers below are from a Tap wit
 **`POST /api/computer`**
 <!-- /made:api -->
 
+The module has no `POST` route.
+
 `GET /api/computer`. The Tap reads the system's counters one time each second: Linux `/proc`, the Windows API or the
 macOS Mach API. On other systems, `seen: false`.
 
@@ -156,7 +158,7 @@ Crate [`wbs-computer`](https://github.com/WardBeckSystems/CM444-Computer.WBSps.c
 
 | Export | File | What it is |
 |---|---|---|
-| `processRows(p)` | [web/index.ts](web/index.ts) | Gives the rows of the PROCESSES list (the busiest first, a stopped process first of all) and the sums of all processes with the supervisor: CPU (100 % = one … |
+| `processRows(processes)` | [web/index.ts](web/index.ts) | Gives the rows of the PROCESSES list (the busiest first, a stopped process first of all) and the sums of all processes with the supervisor: CPU (100 % = one … |
 | `pagesLine(pages)` | [web/index.ts](web/index.ts) | Gives the PAGES line, its tooltip and whether it is red. |
 | `const computerFace` | [web/index.ts](web/index.ts) | Gives the HTML of the CM444 module. |
 | `class ComputerModule` | [web/index.ts](web/index.ts) | The CM444 module: its element, its poll and its paint. |
@@ -235,6 +237,12 @@ node tools/module-test.mjs Computer.WBSps.ca
 ```
 <!-- /made:test -->
 
+## MIDI 2.0
+
+The CM444 has no parameters, thus it has no MIDI 2.0 device. The draft profile lists no parameters.
+
+The draft profile is in [midi/README.md](midi/README.md) and `midi/profile.json`. A tool writes these files: do not edit them.
+
 ## Files
 
 | File | Job |
@@ -245,15 +253,26 @@ node tools/module-test.mjs Computer.WBSps.ca
 | `rust/src/hold.rs` | The hold time of the bottleneck log: 10 s in, 10 s out |
 | `rust/src/pipewire.rs` | Linux: once a minute, the scheduling policy of PipeWire's `pw-data-loop` (SCHED_OTHER = a bottleneck) |
 | `rust/src/tap_real_time.rs` | Linux: each 10 s, the scheduling policy of the Tap's 1 ms audio threads (router, coms, coms-line/pnl/stn, faders, stage, venue-, rack-, microcom-mix, aes67-tx); one SCHED_OTHER = the bottleneck `tap-rt` |
+| `rust/src/idle.rs` | Linux: each 10 s, the fault "running, nothing routed" (`idle-load`) |
 | `rust/src/linux.rs` | The Linux back end: the reads of the `/proc` counters |
 | `rust/src/windows.rs` | The Windows back end: the same counters from the Windows API |
 | `rust/src/macos.rs` | The macOS back end: the same counters from the Mach and BSD API |
 | `rust/src/none.rs` | The back end for other systems: it cannot read (`seen: false`) |
 | `rust/src/plugin.rs` | The plugin for the Tap host: the route and the device |
+| `rust/examples/use_it.rs` | Reads this computer from another Rust program |
 | `rust/build.rs` | Writes the plugin's endpoint catalogue |
 | `web/index.ts` | The face: the CM444 module, its poll and its paint |
 | `web/computer.css` | The face's styles |
 | `test/module-test.json` | The checks for `tools/module-test.mjs` (see [TEST.md](TEST.md)) |
+
+## Install and deploy
+
+The Audio Tap contains this module. The module has no install step of its own.
+
+1. Install the Tap: [Linux steps](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap/blob/main/linux/README.md). Linux is the only build that is tested with system audio.
+2. Open <https://xtm.wbsps.ca>. With the `-site` download, you can open <http://localhost:8467/> with no network.
+
+To deploy a change, commit it in this repository. Then move the submodule pointer in the XTM and in the Tap.
 
 ## Licence
 
