@@ -33,6 +33,7 @@ import { setDotAlarm } from '../../src/views/xtm/lib/dot-name';
 import { hardwareGl } from '../../src/views/xtm/lib/gl-batch';
 import { registerApiHover } from '../../src/app/api-hover';
 import { tapBase } from '../../src/core/tap-base';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The Tap's address. Why: the face polls the Tap's API (Application Programming Interface). */
 const DAEMON = tapBase();
@@ -103,8 +104,6 @@ export function processRows(processes: Processes): { rows: ProcessRow[]; cpu: nu
   return { rows, cpu, rss_mb: residentMegabytes, threads };
 }
 
-/** Escapes text for HTML (HyperText Markup Language). Why: thread names go into innerHTML. */
-const escapeHtml = (value: unknown): string => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 /** The lines: [id, label, title]. Why: the face draws one row for each, and the poll fills each by its id. */
 const LINES: [string, string, string][] = [
   ['cpu', 'CPU', 'The whole machine: every core’s busy share, averaged'],
@@ -128,7 +127,7 @@ export function pagesLine(pages: Page[]): { text: string; title: string; stale: 
   return { text, title: title || 'No page holds a stream to the Tap', stale: headless.some((page) => page.open_s >= STALE_SECONDS) };
 }
 
-/** Gives the HTML of the CM444 module. Why: ComputerModule builds its element from it. */
+/** Gives the HTML (HyperText Markup Language) of the CM444 module. Why: ComputerModule builds its element from it. */
 export const computerFace = (): string =>
   module({ model: 'CM444', does: 'COMPUTER', cls: 'cm444', attrs: { 'data-rack-units': 2, style: '--rack-units:2' },
     body: `<div class="cm444-alarm"></div><div class="cm444-soft"></div>
@@ -240,7 +239,7 @@ export class ComputerModule {
       const processMaximum = Math.max(100, ...shown.map((row) => row.cpu));
       this.el.querySelector('.cm444-spread')!.innerHTML = shown.map((row) => {
         const hot = row.down || row.cpu >= HOT;
-        return `<div class="cm444-row${hot ? ' hot' : ''}" title="${escapeHtml(row.title)}"><span>${escapeHtml(row.name.toUpperCase())}</span><i><b style="width:${(100 * row.cpu / processMaximum).toFixed(1)}%"></b></i><em>${row.down ? 'OFF' : row.cpu.toFixed(0)}</em></div>`;
+        return `<div class="cm444-row${hot ? ' hot' : ''}" title="${escapeMarkup(row.title)}"><span>${escapeMarkup(row.name.toUpperCase())}</span><i><b style="width:${(100 * row.cpu / processMaximum).toFixed(1)}%"></b></i><em>${row.down ? 'OFF' : row.cpu.toFixed(0)}</em></div>`;
       }).join('');
       this.graph(computer.history?.points ?? []);
       return;
@@ -252,7 +251,7 @@ export class ComputerModule {
     this.el.querySelector('.cm444-spread')!.innerHTML = top.map((group) => {
       const hot = group.hottest >= HOT;
       const title = `${group.name}: ${group.cpu.toFixed(1)} % of a core, ${group.threads} thread${group.threads > 1 ? 's' : ''}; the busiest ${group.hottest_name} ${group.hottest.toFixed(0)} %${hot ? ' — one thread holds most of a core: its work cannot spread' : ''}`;
-      return `<div class="cm444-row${hot ? ' hot' : ''}" title="${escapeHtml(title)}"><span>${escapeHtml(group.name.toUpperCase())}</span><i><b style="width:${(100 * group.cpu / spreadMaximum).toFixed(1)}%"></b></i><em>${group.cpu.toFixed(0)}</em></div>`;
+      return `<div class="cm444-row${hot ? ' hot' : ''}" title="${escapeMarkup(title)}"><span>${escapeMarkup(group.name.toUpperCase())}</span><i><b style="width:${(100 * group.cpu / spreadMaximum).toFixed(1)}%"></b></i><em>${group.cpu.toFixed(0)}</em></div>`;
     }).join('');
     this.graph(computer.history?.points ?? []);
   }
