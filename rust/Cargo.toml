@@ -1,15 +1,17 @@
 [package]
 name = "wbs-computer"
 description = "CM444 COMPUTER: the computer the Tap runs on, and how its load is spread: CPU per core, memory, the Tap's own CPU per module (its threads), bottlenecks logged"
-version.workspace = true
-edition.workspace = true
-license-file.workspace = true
-publish.workspace = true
+version = "26.12.22"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
 
+# The shared crates come from Ward-Beck-Module-Core by tag, so that a clone of this repository builds alone; the
+# Audio Tap patches that address to its core/ folder (WardBeckSystems/Ward-Beck-Audio-Tap#101).
 [dependencies]
-serde_json.workspace = true
-wbs-log.workspace = true
-wbs-plugin.workspace = true
+serde_json = { version = "1", features = ["preserve_order"] }
+wbs-log = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
+wbs-plugin = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
 
 # Windows back end (windows.rs): the core, memory and thread counters.
 [target.'cfg(windows)'.dependencies]
@@ -25,12 +27,12 @@ windows-sys = { version = "0.61", features = [
 
 # Linux back end (linux.rs): the page size, to give a process's pages in kilobytes.
 [target.'cfg(target_os = "linux")'.dependencies]
-libc.workspace = true
+libc = "0.2"
 
 # macOS back end (macos.rs): the Mach and BSD calls.
 [target.'cfg(target_os = "macos")'.dependencies]
-libc.workspace = true
+libc = "0.2"
 mach2 = "0.4"
 
 [build-dependencies]
-wbs-plugin-build.workspace = true
+wbs-plugin-build = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }

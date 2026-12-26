@@ -61,3 +61,11 @@ To check that the back ends compile on Linux: `cargo clippy -p wbs-computer --ta
 `cargo clippy -p wbs-computer --target aarch64-apple-darwin`.
 
 Last test by hand: no record.
+
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```

@@ -274,6 +274,14 @@ The Audio Tap contains this module. The module has no install step of its own.
 
 To deploy a change, commit it in this repository. Then move the submodule pointer in the XTM and in the Tap.
 
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
+
 ## Licence
 
 Licensed under the Apache License 2.0 (see LICENSE and NOTICE). © 2016 Tony Kuzub, contributor and maintainer.
