@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "interfaceVersion": 1,
+  "path": "Computer.WBSps.ca",
+  "shell": {
+    "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
+    "commit": "a9f051b65b3c317d087279e534c4ec13c90a34f0"
+  },
+  "takes": {
+    "shell": [
+      "src/app/api-hover",
+      "src/core/tap-base",
+      "src/modules/visible-loop",
+      "src/modules/wbs-module",
+      "src/views/xtm/lib/dot-name",
+      "src/views/xtm/lib/gl-batch"
+    ],
+    "otherModules": [],
+    "packages": [],
+    "audioTapWorkspace": [
+      "(the workspace itself)",
+      "libc",
+      "serde_json",
+      "wbs-log",
+      "wbs-plugin",
+      "wbs-plugin-build"
+    ],
+    "gitCrates": [],
+    "outside": []
+  },
+  "selfContained": false,
+  "notYet": [
+    "its Rust crate builds only inside the Audio Tap workspace"
+  ]
+}
