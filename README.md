@@ -1,5 +1,42 @@
 # CM444 COMPUTER
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### CM444 Computer
+
+```mermaid
+flowchart LR
+    CM444__counters(["SYSTEM COUNTERS"])
+    CM444__processes["TAP PROCESSES"]
+    CM444__tick["ONE SECOND TICK"]
+    CM444__spread["THREAD GROUPS"]
+    CM444__rules>"BOTTLENECK RULES"]
+    CM444__checks>"LINUX CHECKS"]
+    CM444__hold["LOG HOLD"]
+    CM444__log(["TAP LOG"])
+    CM444__state[("STATE AND HISTORY")]
+    CM444__api(["GET /api/computer"])
+    CM444__counters --> CM444__processes
+    CM444__counters --> CM444__tick
+    CM444__processes --> CM444__tick
+    CM444__processes --> CM444__spread
+    CM444__spread --> CM444__state
+    CM444__tick --> CM444__state
+    CM444__tick --> CM444__rules
+    CM444__processes --> CM444__rules
+    CM444__rules --> CM444__state
+    CM444__checks --> CM444__state
+    CM444__rules --> CM444__hold
+    CM444__checks --> CM444__hold
+    CM444__hold --> CM444__log
+    CM444__state --> CM444__api
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|

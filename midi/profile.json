@@ -30,9 +30,144 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
-      "parameters": []
+      "parameters": [],
+      "blocks": [
+        {
+          "name": "CM444/counters",
+          "label": "SYSTEM COUNTERS",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "CM444/processes",
+          "label": "TAP PROCESSES",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "CM444/tick",
+          "label": "ONE SECOND TICK",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "CM444/spread",
+          "label": "THREAD GROUPS",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "CM444/rules",
+          "label": "BOTTLENECK RULES",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "CM444/checks",
+          "label": "LINUX CHECKS",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "CM444/hold",
+          "label": "LOG HOLD",
+          "role": "delay",
+          "parameters": []
+        },
+        {
+          "name": "CM444/log",
+          "label": "TAP LOG",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "CM444/state",
+          "label": "STATE AND HISTORY",
+          "role": "store",
+          "parameters": []
+        },
+        {
+          "name": "CM444/api",
+          "label": "GET /api/computer",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "CM444/counters",
+          "destination": "CM444/processes",
+          "control": false
+        },
+        {
+          "source": "CM444/counters",
+          "destination": "CM444/tick",
+          "control": false
+        },
+        {
+          "source": "CM444/processes",
+          "destination": "CM444/tick",
+          "control": false
+        },
+        {
+          "source": "CM444/processes",
+          "destination": "CM444/spread",
+          "control": false
+        },
+        {
+          "source": "CM444/spread",
+          "destination": "CM444/state",
+          "control": false
+        },
+        {
+          "source": "CM444/tick",
+          "destination": "CM444/state",
+          "control": false
+        },
+        {
+          "source": "CM444/tick",
+          "destination": "CM444/rules",
+          "control": false
+        },
+        {
+          "source": "CM444/processes",
+          "destination": "CM444/rules",
+          "control": false
+        },
+        {
+          "source": "CM444/rules",
+          "destination": "CM444/state",
+          "control": false
+        },
+        {
+          "source": "CM444/checks",
+          "destination": "CM444/state",
+          "control": false
+        },
+        {
+          "source": "CM444/rules",
+          "destination": "CM444/hold",
+          "control": false
+        },
+        {
+          "source": "CM444/checks",
+          "destination": "CM444/hold",
+          "control": false
+        },
+        {
+          "source": "CM444/hold",
+          "destination": "CM444/log",
+          "control": false
+        },
+        {
+          "source": "CM444/state",
+          "destination": "CM444/api",
+          "control": false
+        }
+      ]
     }
   ]
 }

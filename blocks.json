@@ -1,0 +1,136 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "CM444",
+   "title": "Computer",
+   "plugin": "computer",
+   "source": [
+    "rust/src/lib.rs",
+    "rust/src/sampler.rs",
+    "rust/src/plugin.rs",
+    "module.json"
+   ],
+   "blocks": [
+    {
+     "id": "counters",
+     "label": "SYSTEM COUNTERS",
+     "role": "input",
+     "does": "Linux /proc, the Windows API or the macOS Mach API; other systems report that they cannot see"
+    },
+    {
+     "id": "processes",
+     "label": "TAP PROCESSES",
+     "role": "processor",
+     "does": "list read each 10 s; CPU and memory of each process each second; threads of a fifth of them each second, busy ones always"
+    },
+    {
+     "id": "tick",
+     "label": "ONE SECOND TICK",
+     "role": "processor",
+     "does": "busy share of each core, memory and swap, load average (not on Windows), CPU and memory of the Tap"
+    },
+    {
+     "id": "spread",
+     "label": "THREAD GROUPS",
+     "role": "processor",
+     "does": "numbered thread copies counted as one group; sorted by share of a core"
+    },
+    {
+     "id": "rules",
+     "label": "BOTTLENECK RULES",
+     "role": "detector",
+     "does": "thread 85 %, core 95 %, memory 90 %, swap over 256 MB, memory up over 1/8 in five minutes"
+    },
+    {
+     "id": "checks",
+     "label": "LINUX CHECKS",
+     "role": "detector",
+     "does": "PipeWire real time once a minute; Tap audio threads and running-with-nothing-routed each 10 s"
+    },
+    {
+     "id": "hold",
+     "label": "LOG HOLD",
+     "role": "delay",
+     "does": "a bottleneck is logged after 10 s present and cleared after 10 s gone"
+    },
+    {
+     "id": "log",
+     "label": "TAP LOG",
+     "role": "output",
+     "does": "warning at the start of a bottleneck, information when it clears"
+    },
+    {
+     "id": "state",
+     "label": "STATE AND HISTORY",
+     "role": "store",
+     "does": "last tick and 300 points, one each second"
+    },
+    {
+     "id": "api",
+     "label": "GET /api/computer",
+     "role": "output",
+     "does": "read by the CM444 face; the live bottleneck list does not wait for the log hold"
+    }
+   ],
+   "connections": [
+    [
+     "counters",
+     "processes"
+    ],
+    [
+     "counters",
+     "tick"
+    ],
+    [
+     "processes",
+     "tick"
+    ],
+    [
+     "processes",
+     "spread"
+    ],
+    [
+     "spread",
+     "state"
+    ],
+    [
+     "tick",
+     "state"
+    ],
+    [
+     "tick",
+     "rules"
+    ],
+    [
+     "processes",
+     "rules"
+    ],
+    [
+     "rules",
+     "state"
+    ],
+    [
+     "checks",
+     "state"
+    ],
+    [
+     "rules",
+     "hold"
+    ],
+    [
+     "checks",
+     "hold"
+    ],
+    [
+     "hold",
+     "log"
+    ],
+    [
+     "state",
+     "api"
+    ]
+   ]
+  }
+ ]
+}
