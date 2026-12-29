@@ -1,5 +1,5 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
-/* CM444 COMPUTER (Computer.WBSps.ca/web/index.ts): the screen, the cores, the lines and the spread. */
+/* CM444 COMPUTER (SUB MODULE - Computer.WBSps.ca/web/index.ts): the screen, the cores, the lines and the spread. */
 .cm444 { gap: 5px; }
 .cm444-alarm:empty, .cm444-soft:empty { display: none; }
 /* DRAWING IN SOFTWARE is one line: the empty second line of setDotAlarm hides (#110). */
