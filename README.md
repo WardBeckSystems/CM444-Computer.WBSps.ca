@@ -136,11 +136,7 @@ Hold the model number CM444 for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#data-3](https://xtm.wbsps.ca/#data-3). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-1. WATCH CPU. It is the whole machine.
-2. WATCH TAP CPU. One full core is 100.
-3. WATCH SPREAD. The busiest module is on top.
-4. WATCH for red. That part is too busy.
-5. WATCH for a yellow alarm. Point at it.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 1. Look at CPU and RAM first: the whole machine. Then TAP CPU and TAP RAM: the part that the Tap takes of it. TAP CPU
