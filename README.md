@@ -50,6 +50,67 @@ CM444 COMPUTER shows the computer that the Ward-Beck Audio Tap runs on, and how 
 - The user asked for it (user, 2026-12-12: "a computer module that is really a computer and process diagnosis. how is
   the dsp load spread … cpu usage … ram usage … bottle necks … could also be with the logging").
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+### CM444 Computer
+
+#### What it is for
+
+The CM444 shows how busy the computer of the Audio Tap is. Use it when the sound breaks, to see if the computer is too slow and which part of the Tap is the cause.
+
+#### How it works
+
+The module reads the computer once each second. The upper part shows the whole machine and the lower part shows the Tap. For the Tap, 100 % is one full core, so the number can be more than 100. Red marks a part that is too busy. When the module finds a real problem, it shows the yellow alarm BOTTLENECK.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Alarm** | Shows BOTTLENECK, NO TAP or CANNOT SEE in yellow. Hold the pointer on it to read the reason. |
+| 2 | **DRAWING IN SOFTWARE** | On the face when the browser has no graphics processor. Comes when the browser draws without the graphics processor. The screens then load the computer. |
+| 3 | **Five-minute screen** | Shows the CPU (processor) of the machine in green, the CPU of the Tap in yellow and the memory of the Tap in red. |
+| 4 | **Cores** | Show one bar for each core. A bar is red from 95 %. |
+| 5 | **CPU** | Shows the load of the whole machine and the number of cores. |
+| 6 | **TAP CPU** | Shows the load of the Tap. 100 % is one core. |
+| 7 | **RAM** | Shows the memory in use and the whole memory in GB. |
+| 8 | **TAP RAM** | Shows the memory of the Tap. |
+| 9 | **THREADS** | Shows how many threads the Tap has, and how many modules or processes. |
+| 10 | **LOAD** | Shows the load average of 1, 5 and 15 minutes. Windows does not have this line. |
+| 11 | **PAGES** | Shows how many pages use the Tap and how long the oldest is open. HEADLESS counts pages without a window. The line is red when one of them is open for 1 hour. |
+| 12 | **SPREAD** | Lists the eight busiest parts of the Tap, the busiest at the top. A row is red from 85 % of a core. The heading is PROCESSES when the Tap has many processes, and OFF marks a stopped one. |
+
+#### How to find the cause of broken sound
+
+1. Look at the alarm and hold the pointer on it.
+2. Read CPU and look at the cores.
+3. Read the top row of SPREAD.
+4. Turn off the module that the row names, if you do not need it.
+5. Look at the five-minute screen for one minute.
+
+**Result:** The yellow line goes down and the alarm goes away.
+
+#### How to make sure that the computer is ready for a show
+
+1. Start all modules that the show needs.
+2. Wait five minutes.
+3. Look for red bars and red rows.
+4. Compare the start and the end of the red memory line.
+
+**Result:** Nothing is red and the memory line does not go up all the time.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| One core is red, but CPU is low. | One part of the Tap fills one core, and its work cannot spread. | Look for the red row in SPREAD and make that module do less. |
+| The machine is busy, but TAP CPU is low. | Another program uses the computer. | Close the other programs. |
+| DRAWING IN SOFTWARE is on the face. | The browser does not use the graphics processor. | Turn on the graphics processor in the settings of the browser and start it again. |
+| A screen shows NO TAP. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->
