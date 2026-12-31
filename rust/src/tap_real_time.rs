@@ -1,7 +1,7 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! Linux only: the check that the Tap's own 1 millisecond audio threads run in real time (bottleneck `tap-rt`).
 //!
-//! Why: each audio thread asks real time as its first line (`wbs_common::rt::promote`, Ward-Beck-Audio-Tap#34). When
+//! Why: each audio thread asks real time as its first line (`wbs_common::real_time::promote`, Ward-Beck-Audio-Tap#34). When
 //! the user has no `rtprio` limit and rtkit says no, they run SCHED_OTHER and lose passes under load (COMS 35,964
 //! dropouts in 73 minutes). The fix is one line for the user, as for PipeWire (pipewire.rs).
 //!

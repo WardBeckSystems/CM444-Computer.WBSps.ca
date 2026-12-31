@@ -298,7 +298,7 @@ impl Sampler {
         for line in self.hold.step(self.at, &now) {
             match line {
                 Line::Start(message) => wbs_log::warn("computer", &format!("bottleneck: {message}")),
-                Line::Clear(bottleneck_key) => wbs_log::info("computer", &format!("bottleneck cleared: {bottleneck_key}")),
+                Line::Clear(bottleneck_key) => wbs_log::information("computer", &format!("bottleneck cleared: {bottleneck_key}")),
             }
         }
         let mut state = crate::state().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
