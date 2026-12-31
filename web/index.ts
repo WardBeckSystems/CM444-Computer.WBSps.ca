@@ -129,7 +129,7 @@ export function pagesLine(pages: Page[]): { text: string; title: string; stale: 
 
 /** Gives the HTML (HyperText Markup Language) of the CM444 module. Why: ComputerModule builds its element from it. */
 export const computerFace = (): string =>
-  module({ model: 'CM444', does: 'COMPUTER', cls: 'cm444', attrs: { 'data-rack-units': 2, style: '--rack-units:2' },
+  module({ model: 'CM444', does: 'COMPUTER', className: 'cm444', attributes: { 'data-rack-units': 2, style: '--rack-units:2' },
     body: `<div class="cm444-alarm"></div><div class="cm444-soft"></div>
       <canvas class="cm444-graph" width="300" height="110" title="Five minutes: the machine's CPU (green), the Tap's CPU (yellow, 100 % = one core), the Tap's memory (red, its own scale)"></canvas>
       <div class="cm444-cores" title="Each core, how busy now"></div>
